@@ -1,0 +1,2512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carbon OS - Enterprise Data Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts-gl@2.0.9/dist/echarts-gl.min.js"></script>
+    <style>
+        /* ================ ROOT VARS ================ */
+        :root {
+            --bg-color: #f8fafc;
+            --card-bg: rgba(255,255,255,0.85);
+            --border-color: rgba(0,0,0,0.08);
+            --text-primary: #0f172a;
+            --text-secondary: #64748b;
+            --accent: #f97316;
+            --accent-d: #ea580c;
+            --sidebar-w: 240px;
+        }
+        [data-theme="dark"] {
+            --bg-color: #0f1117;
+            --card-bg: rgba(255,255,255,0.05);
+            --border-color: rgba(255,255,255,0.08);
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { height: 100%; font-family: 'Noto Sans SC', system-ui, sans-serif; }
+        body { background: var(--bg-color); color: var(--text-primary); display: flex; transition: background .3s, color .3s; }
+
+        /* ================ SIDEBAR ================ */
+        #sidebar {
+            width: var(--sidebar-w); min-height: 100vh; flex-shrink: 0;
+            background: var(--card-bg); border-right: 1px solid var(--border-color);
+            backdrop-filter: blur(20px); position: sticky; top: 0; height: 100vh;
+            overflow-y: auto; display: flex; flex-direction: column;
+            transition: all .3s;
+        }
+        #sidebar::-webkit-scrollbar { width: 3px; }
+        #sidebar::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 2px; }
+        .nav-item { color: var(--text-primary); text-decoration: none; display: flex; align-items: center; }
+        .nav-item.active { background: linear-gradient(135deg, rgba(249,115,22,.15), rgba(234,88,12,.08)) !important; color: var(--accent) !important; font-weight: 700; }
+        .nav-item:hover { background: rgba(0,0,0,0.04); }
+        [data-theme="dark"] .nav-item:hover { background: rgba(255,255,255,0.06); }
+
+        /* ================ MAIN ================ */
+        #main-content { flex: 1; min-height: 100vh; overflow-y: auto; padding: 28px 32px; }
+        .glass-panel {
+            background: var(--card-bg); border-radius: 16px;
+            border: 1px solid var(--border-color);
+            backdrop-filter: blur(20px);
+        }
+        .view-section { display: none; }
+        .view-section.active { display: block; }
+        .fade-in { animation: fadeIn .3s ease-out; }
+        @keyframes fadeIn { from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);} }
+
+        /* ================ TOPBAR ================ */
+        .topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 24px; padding-bottom: 16px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        /* ================ TABLE ================ */
+        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .data-table th { text-align: left; padding: 10px 14px; font-size: 11px; font-weight: 700;
+            text-transform: uppercase; letter-spacing: .05em; opacity: .5;
+            border-bottom: 1px solid var(--border-color); }
+        .data-table td { padding: 12px 14px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+        .data-table tr:last-child td { border-bottom: none; }
+        .data-table tr:hover td { background: rgba(0,0,0,.02); }
+        [data-theme="dark"] .data-table tr:hover td { background: rgba(255,255,255,.03); }
+
+        /* ================ BADGE ================ */
+        .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px;
+            border-radius: 20px; font-size: 11px; font-weight: 600; }
+        .badge-green { background: #dcfce7; color: #16a34a; }
+        .badge-red   { background: #fee2e2; color: #dc2626; }
+        .badge-blue  { background: #dbeafe; color: #2563eb; }
+        .badge-gray  { background: #f1f5f9; color: #64748b; }
+        [data-theme="dark"] .badge-green { background: rgba(22,163,74,.2); }
+        [data-theme="dark"] .badge-red   { background: rgba(220,38,38,.2); }
+        [data-theme="dark"] .badge-blue  { background: rgba(37,99,235,.2); }
+        [data-theme="dark"] .badge-gray  { background: rgba(100,116,139,.2); }
+
+        /* ================ MISC ================ */
+        .stat-box { text-align: center; padding: 20px; border-radius: 14px; }
+        .stat-num { font-size: 28px; font-weight: 900; font-family: monospace; color: var(--accent); }
+        .stat-lbl { font-size: 11px; opacity: .55; margin-top: 4px; }
+        input, textarea, select {
+            font-family: inherit; color: var(--text-primary);
+            background: var(--card-bg); border: 1.5px solid var(--border-color);
+        }
+        input:focus, textarea:focus, select:focus {
+            outline: none; border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(249,115,22,.12);
+        }
+    </style>
+</head>
+<body>
+
+<!-- ========== SIDEBAR ========== -->
+<div id="sidebar">
+    <div class="px-5 py-5 border-b border-[var(--border-color)]">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:linear-gradient(135deg,#f97316,#ea580c)">
+                <i class="ph-fill ph-flame text-white text-sm"></i>
+            </div>
+            <div>
+                <div class="font-black text-sm" style="color:var(--accent)">Carbon OS</div>
+                <div class="text-xs opacity-40">Enterprise Platform</div>
+            </div>
+        </div>
+    </div>
+    <nav class="flex-1 p-3 space-y-0.5 mt-2">
+        <!-- Dashboard -->
+        <a onclick="loadContent('dashboard')" id="menu-dashboard" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition">
+            <i class="ph ph-squares-four text-lg mr-3 text-orange-500"></i>控制台
+        </a>
+        <!-- Analysis -->
+        <div class="my-3 border-t border-[var(--border-color)]"></div>
+        <p class="px-3 text-xs font-bold uppercase tracking-wider mb-2 opacity-50">Analysis</p>
+        <a onclick="loadContent('monitor')" id="menu-monitor" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-chart-line-up text-lg mr-3 text-blue-500"></i>碳排监控中心
+        </a>
+        <a onclick="loadContent('evolution')" id="menu-evolution" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-trend-up text-lg mr-3 text-pink-500"></i>模式识别与演变
+        </a>
+        <a onclick="loadContent('depth')" id="menu-depth" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-map-trifold text-lg mr-3 text-sky-500"></i>时空分布分析
+        </a>
+        <a onclick="loadContent('factors')" id="menu-factors" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-faders-horizontal text-lg mr-3 text-emerald-500"></i>归因与优化
+        </a>
+        <!-- Data -->
+        <div class="my-3 border-t border-[var(--border-color)]"></div>
+        <p class="px-3 text-xs font-bold uppercase tracking-wider mb-2 opacity-50">Data Management</p>
+        <a onclick="loadContent('data-list')" id="menu-data-list" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-database text-lg mr-3 text-blue-500"></i>数据列表
+        </a>
+        <a onclick="loadContent('data-upload')" id="menu-data-upload" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-upload-simple text-lg mr-3 text-sky-500"></i>数据上传
+        </a>
+        <a onclick="window.location.href='/model1'" id="menu-model1-link" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-brain text-lg mr-3 text-orange-500"></i>模型1推荐
+        </a>
+        <a onclick="window.location.href='/model2'" id="menu-model2-link" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-leaf text-lg mr-3 text-emerald-500"></i>模型2推荐
+        </a>
+        <a onclick="window.location.href='/model3'" id="menu-model3-link" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-calendar-check text-lg mr-3 text-indigo-400"></i>模型3调度推荐
+        </a>
+        <!-- Users -->
+        <div class="my-3 border-t border-[var(--border-color)]"></div>
+        <p class="px-3 text-xs font-bold uppercase tracking-wider mb-2 opacity-50">User Management</p>
+        <a onclick="loadContent('users')" id="menu-users" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-users text-lg mr-3 text-emerald-500"></i>用户管理
+        </a>
+        <a onclick="loadContent('profile')" id="menu-profile" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-user-circle text-lg mr-3 text-teal-500"></i>个人中心
+        </a>
+        <!-- Home Management -->
+        <div class="my-3 border-t border-[var(--border-color)]"></div>
+        <p class="px-3 text-xs font-bold uppercase tracking-wider mb-2 opacity-50">Home Management</p>
+        <a onclick="loadContent('mgr-papers')" id="menu-mgr-papers" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-article text-lg mr-3 text-purple-500"></i>文档管理
+        </a>
+        <a onclick="loadContent('mgr-images')" id="menu-mgr-images" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-images text-lg mr-3 text-sky-500"></i>图片管理
+        </a>
+        <a onclick="loadContent('mgr-comments')" id="menu-mgr-comments" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-chat-circle-dots text-lg mr-3 text-emerald-500"></i>评论管理
+        </a>
+        <a onclick="loadContent('mgr-announce')" id="menu-mgr-announce" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-megaphone text-lg mr-3 text-amber-500"></i>公告管理
+        </a>
+        <a onclick="loadContent('mgr-scenarios')" id="menu-mgr-scenarios" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-map-trifold text-lg mr-3 text-green-500"></i>应用场景
+        </a>
+        <a onclick="loadContent('mgr-overview')" id="menu-mgr-overview" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-info text-lg mr-3 text-blue-500"></i>系统概述
+        </a>
+        <a onclick="loadContent('mgr-features')" id="menu-mgr-features" class="nav-item cursor-pointer flex items-center px-3 py-3 text-sm font-medium rounded-lg transition">
+            <i class="ph ph-star text-lg mr-3 text-orange-500"></i>核心功能
+        </a>
+    </nav>
+    <div class="p-4 border-t border-[var(--border-color)]">
+        <div id="sidebar-user" class="flex items-center gap-3 mb-3"></div>
+        <div class="flex gap-2">
+            <button onclick="toggleTheme()" class="flex-1 py-2 rounded-lg text-xs font-bold border border-[var(--border-color)] hover:bg-black/5 transition flex items-center justify-center gap-1">
+                <i class="ph ph-moon" id="theme-icon"></i> 主题
+            </button>
+            <button onclick="doLogout()" class="flex-1 py-2 rounded-lg text-xs font-bold border border-[var(--border-color)] text-red-500 hover:bg-red-50 transition flex items-center justify-center gap-1">
+                <i class="ph ph-sign-out"></i> 退出
+            </button>
+        </div>
+    </div>
+</div>
+
+<div id="main-content">
+  <div class="topbar">
+    <div><h1 class="text-xl font-black" id="page-title">控制台</h1>
+    <p class="text-xs opacity-50 mt-0.5">Carbon OS Enterprise Platform</p></div>
+    <a href="/" target="_blank" class="px-3 py-1.5 rounded-lg text-xs border border-[var(--border-color)] hover:bg-black/5 transition flex items-center gap-1">
+      <i class="ph ph-arrow-square-out"></i> 前台首页
+    </a>
+  </div>
+  <!-- DASHBOARD -->
+  <div id="view-dashboard" class="view-section active max-w-6xl mx-auto fade-in">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <div class="glass-panel p-5 stat-box"><div class="stat-num" id="st-users">-</div><div class="stat-lbl">注册用户</div></div>
+      <div class="glass-panel p-5 stat-box"><div class="stat-num" id="st-papers">-</div><div class="stat-lbl">文档数量</div></div>
+      <div class="glass-panel p-5 stat-box"><div class="stat-num" id="st-comments">-</div><div class="stat-lbl">评论数量</div></div>
+      <div class="glass-panel p-5 stat-box"><div class="stat-num" id="st-images">-</div><div class="stat-lbl">图片数量</div></div>
+    </div>
+    <div class="glass-panel p-6">
+      <div class="text-sm font-bold mb-4">快捷入口</div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <button onclick="loadContent('mgr-papers')" class="p-4 rounded-xl border border-[var(--border-color)] hover:bg-black/5 transition text-sm flex flex-col items-center gap-2"><i class="ph ph-article text-2xl text-purple-500"></i>文档管理</button>
+        <button onclick="loadContent('mgr-images')" class="p-4 rounded-xl border border-[var(--border-color)] hover:bg-black/5 transition text-sm flex flex-col items-center gap-2"><i class="ph ph-images text-2xl text-sky-500"></i>图片管理</button>
+        <button onclick="loadContent('mgr-overview')" class="p-4 rounded-xl border border-[var(--border-color)] hover:bg-black/5 transition text-sm flex flex-col items-center gap-2"><i class="ph ph-info text-2xl text-blue-500"></i>系统概述</button>
+        <button onclick="loadContent('mgr-announce')" class="p-4 rounded-xl border border-[var(--border-color)] hover:bg-black/5 transition text-sm flex flex-col items-center gap-2"><i class="ph ph-megaphone text-2xl text-amber-500"></i>公告管理</button>
+      </div>
+    </div>
+  </div>
+  <!-- DATA LIST -->
+  <div id="view-data-list" class="view-section max-w-6xl mx-auto fade-in">
+    <div class="glass-panel p-6">
+      <!-- 标题栏 -->
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-lg font-bold">数据列表</h2>
+        <button id="dl-add-btn" onclick="openEmissionModal(null)" style="display:none;" class="px-3 py-1.5 rounded-lg text-sm font-bold text-white" style="background:var(--accent);">+ 新增</button>
+      </div>
+      <!-- 搜索 + 表选择 -->
+      <div class="flex gap-2 mb-3 flex-wrap">
+        <select id="dl-table" onchange="dlTableChange()" class="px-3 py-1.5 rounded-lg text-sm border border-[var(--border-color)]">
+          <option value="dwd_carbon_emissions">碳排放数据</option>
+          <option value="ods_daily_usage">每日用量</option>
+          <option value="dim_projects">项目维度</option>
+          <option value="dim_region">地区维度</option>
+          <option value="dim_service_type">服务类型</option>
+        </select>
+        <input id="dl-search" placeholder="关键词搜索..." class="px-3 py-1.5 rounded-lg text-sm border border-[var(--border-color)] w-40" onkeydown="if(event.key==='Enter'){_dlPage=1;loadDataList();}">
+        <button onclick="_dlPage=1;loadDataList();" class="px-3 py-1.5 rounded-lg text-sm text-white" style="background:var(--accent);">搜索</button>
+        <button onclick="dlResetFilter()" class="px-3 py-1.5 rounded-lg text-sm border border-[var(--border-color)]">重置</button>
+      </div>
+      <!-- 条件筛选栏（仅碳排放数据显示） -->
+      <div id="dl-filter-bar" class="flex gap-2 mb-4 flex-wrap" style="display:none!important;">
+        <input id="dl-date-from" type="date" class="px-2 py-1.5 rounded-lg text-sm border border-[var(--border-color)]" placeholder="开始日期">
+        <input id="dl-date-to"   type="date" class="px-2 py-1.5 rounded-lg text-sm border border-[var(--border-color)]" placeholder="结束日期">
+        <select id="dl-region" class="px-2 py-1.5 rounded-lg text-sm border border-[var(--border-color)]">
+          <option value="">全部区域</option>
+          <option value="us-central1">美国中部</option><option value="us-east1">美国东部</option>
+          <option value="europe-west1">欧洲西部</option><option value="europe-north1">欧洲北部</option>
+          <option value="asia-east1">亚太东部</option><option value="asia-northeast1">亚太东北</option>
+          <option value="asia-south1">亚太南部</option><option value="me-central1">中东中部</option>
+          <option value="australia-southeast1">澳洲东南</option><option value="southamerica-east1">南美东部</option>
+        </select>
+        <select id="dl-service" class="px-2 py-1.5 rounded-lg text-sm border border-[var(--border-color)]">
+          <option value="">全部服务</option>
+          <option value="compute_engine">弹性计算 GCE</option><option value="gke">容器引擎 GKE</option>
+          <option value="cloud_loadbalancer">负载均衡</option><option value="bigquery">BigQuery</option>
+          <option value="genai_api">GenAI API</option><option value="pubsub">Pub/Sub</option>
+          <option value="cloud_storage">对象存储</option><option value="vertex_ai">Vertex AI</option>
+          <option value="cloud_functions">Cloud Functions</option><option value="cloud_run">Cloud Run</option>
+          <option value="cloud_sql">Cloud SQL</option><option value="kubernetes_engine">K8s Engine</option>
+          <option value="networking">网络传输</option>
+        </select>
+        <select id="dl-project" class="px-2 py-1.5 rounded-lg text-sm border border-[var(--border-color)]">
+          <option value="">全部项目</option>
+          <option value="proj-retail">零售分析</option><option value="proj-hr">人力资源</option>
+          <option value="proj-support">客户支持</option><option value="proj-analytics">数据分析</option>
+          <option value="proj-sales">销售运营</option><option value="proj-mlresearch">AI研究</option>
+          <option value="proj-app">客户App</option><option value="proj-finance">财务风控</option>
+          <option value="proj-infra">云基础架构</option><option value="proj-marketing">数字营销</option>
+        </select>
+        <button onclick="_dlPage=1;loadDataList();" class="px-3 py-1.5 rounded-lg text-sm text-white" style="background:#f97316;">筛选</button>
+      </div>
+      <!-- 表格 -->
+      <div id="dl-table-wrap" class="overflow-x-auto"></div>
+      <!-- 分页 -->
+      <div class="flex justify-between items-center mt-4 text-sm">
+        <span id="dl-info" class="opacity-50"></span>
+        <div class="flex gap-2">
+          <button onclick="dlPage(-1)" class="px-3 py-1 rounded-lg border border-[var(--border-color)] text-sm">上一页</button>
+          <button onclick="dlPage(1)"  class="px-3 py-1 rounded-lg border border-[var(--border-color)] text-sm">下一页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- DATA UPLOAD -->
+  <div id="view-data-upload" class="view-section max-w-3xl mx-auto fade-in">
+    <div class="glass-panel p-8">
+      <h2 class="text-lg font-bold mb-6">数据上传</h2>
+      <div class="border-2 border-dashed border-[var(--border-color)] rounded-xl p-12 text-center mb-6" id="drop-zone">
+        <i class="ph ph-upload-simple text-4xl text-orange-400 mb-3 block"></i>
+        <p class="text-sm opacity-60 mb-4">拖拽 CSV 文件到此处，或</p>
+        <input type="file" id="upload-file" accept=".csv" class="hidden" onchange="handleUpload(this)">
+        <button onclick="document.getElementById('upload-file').click()" class="px-6 py-2 bg-orange-500 text-white rounded-lg text-sm font-bold">选择文件</button>
+      </div>
+      <div id="upload-result" class="text-sm"></div>
+    </div>
+  </div>
+  <!-- USERS -->
+  <div id="view-users" class="view-section max-w-5xl mx-auto fade-in">
+    <div class="glass-panel p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-bold">用户管理</h2>
+        <div class="text-sm opacity-60">共 <span id="users-total">0</span> 位用户</div>
+      </div>
+      <div class="flex items-center gap-3 mb-4" id="users-toolbar">
+        <input id="users-search" type="text" placeholder="搜索用户名 / 姓名 / 邮箱" class="flex-1 rounded-lg border border-[var(--border-color)] bg-transparent px-3 py-2 text-sm" onkeydown="if(event.key==='Enter'){_usersPage=1;loadUsers();}">
+        <button onclick="_usersPage=1;loadUsers();" class="rounded-lg px-3 py-2 text-sm font-semibold" style="background:var(--accent);color:#fff;">搜索</button>
+        <button id="users-add-btn" onclick="openUserModal()" class="rounded-lg px-3 py-2 text-sm font-semibold" style="background:#16a34a;color:#fff;display:none;">+ 新增用户</button>
+      </div>
+      <div id="users-list"></div>
+      <div class="mt-4 flex items-center justify-between" id="users-pager" style="display:none;">
+        <div class="text-xs opacity-60">第 <span id="users-page">1</span> / <span id="users-pages">1</span> 页</div>
+        <div class="flex items-center gap-2">
+          <button onclick="if(_usersPage>1){_usersPage--;loadUsers();}" class="rounded-md border border-[var(--border-color)] px-3 py-1 text-xs hover:bg-black/5">上一页</button>
+          <button onclick="if(_usersPage<_usersTotalPages){_usersPage++;loadUsers();}" class="rounded-md border border-[var(--border-color)] px-3 py-1 text-xs hover:bg-black/5">下一页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- PROFILE -->
+  <div id="view-profile" class="view-section max-w-2xl mx-auto fade-in">
+    <div class="glass-panel p-8">
+      <h2 class="text-lg font-bold mb-6">个人中心</h2>
+      <div id="profile-form"></div>
+    </div>
+  </div>
+
+  <!-- MGR PAPERS -->
+  <div id="view-mgr-papers" class="view-section max-w-5xl mx-auto fade-in">
+    <div class="glass-panel p-6">
+      <div class="flex justify-between items-center mb-6">
+        <div><h2 class="text-xl font-bold">文档管理</h2><p class="text-sm opacity-60 mt-1">管理系统使用说明文档</p></div>
+        <button onclick="openPaperModal(null)" class="px-4 py-2 bg-purple-600 text-white rounded-xl text-sm font-bold hover:bg-purple-700 transition">+ 新建论文</button>
+      </div>
+      <div id="papers-mgr-list" class="flex flex-col gap-3"></div>
+    </div>
+  </div>
+  <!-- MGR IMAGES -->
+  <div id="view-mgr-images" class="view-section max-w-5xl mx-auto fade-in">
+    <div class="glass-panel p-6">
+      <div class="flex justify-between items-center mb-6">
+        <div><h2 class="text-xl font-bold">图片管理</h2><p class="text-sm opacity-60 mt-1">管理首页展示图片</p></div>
+        <label class="px-4 py-2 bg-sky-500 text-white rounded-xl text-sm font-bold hover:bg-sky-600 transition cursor-pointer">
+          <i class="ph ph-upload-simple mr-1"></i>上传图片
+          <input type="file" class="hidden" accept="image/*" onchange="uploadImage(this)" multiple>
+        </label>
+      </div>
+      <div id="images-grid" class="grid grid-cols-2 md:grid-cols-4 gap-4"></div>
+    </div>
+  </div>
+  <!-- MGR COMMENTS -->
+  <div id="view-mgr-comments" class="view-section max-w-5xl mx-auto fade-in">
+    <div class="glass-panel p-6">
+      <h2 class="text-xl font-bold mb-6">评论管理</h2>
+      <div id="comments-mgr-list" class="flex flex-col gap-3"></div>
+    </div>
+  </div>
+  <!-- MGR ANNOUNCE -->
+  <div id="view-mgr-announce" class="view-section max-w-5xl mx-auto fade-in">
+    <div class="glass-panel p-6">
+      <div class="flex justify-between items-center mb-6">
+        <div><h2 class="text-xl font-bold">公告管理</h2><p class="text-sm opacity-60 mt-1">管理前台首页公告</p></div>
+        <button onclick="openAnnModal(null)" class="px-4 py-2 bg-amber-500 text-white rounded-xl text-sm font-bold hover:bg-amber-600 transition">+ 新建公告</button>
+      </div>
+      <div id="ann-mgr-list" class="flex flex-col gap-3"></div>
+    </div>
+  </div>
+  <!-- MGR SCENARIOS -->
+  <div id="view-mgr-scenarios" class="view-section max-w-5xl mx-auto fade-in">
+    <div class="glass-panel p-6">
+      <div class="flex justify-between items-center mb-6">
+        <div><h2 class="text-xl font-bold">应用场景管理</h2><p class="text-sm opacity-60 mt-1">管理前台应用场景卡片</p></div>
+        <button onclick="openPiModal('scenarios',null)" class="px-4 py-2 bg-green-600 text-white rounded-xl text-sm font-bold hover:bg-green-700 transition">+ 新增场景</button>
+      </div>
+      <div id="scenarios-list" class="flex flex-col gap-3"></div>
+    </div>
+  </div>
+  <!-- MGR OVERVIEW (3 modules) -->
+  <div id="view-mgr-overview" class="view-section max-w-5xl mx-auto fade-in">
+    <div style="display:flex;flex-direction:column;gap:18px;">
+      <div class="glass-panel p-6">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-base font-bold">模块一 — 项目背景</h3>
+          <button onclick="openOvBgModal()" class="px-3 py-1.5 bg-orange-500 text-white rounded-lg text-xs font-bold hover:bg-orange-600 transition">编辑背景</button>
+        </div>
+        <div id="ov-bg-preview" class="text-sm opacity-60 p-3 rounded-lg bg-black/5">加载中...</div>
+      </div>
+      <div class="glass-panel p-6">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-base font-bold">模块二 — 技术架构标签</h3>
+          <button onclick="openTechTagModal(null)" class="px-3 py-1.5 bg-sky-500 text-white rounded-lg text-xs font-bold hover:bg-sky-600 transition">+ 新增标签</button>
+        </div>
+        <div id="tech-tag-list" class="flex flex-col gap-2"></div>
+      </div>
+      <div class="glass-panel p-6">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-base font-bold">模块三 — 语言构成</h3>
+          <button onclick="openLangModal(null)" class="px-3 py-1.5 bg-violet-600 text-white rounded-lg text-xs font-bold hover:bg-violet-700 transition">+ 新增语言</button>
+        </div>
+        <div id="lang-stripe-mgr" style="display:flex;border-radius:6px;overflow:hidden;height:10px;margin-bottom:12px;"></div>
+        <div id="lang-stat-list" class="flex flex-col gap-2"></div>
+      </div>
+    </div>
+  </div>
+  <!-- MGR FEATURES -->
+  <div id="view-mgr-features" class="view-section max-w-5xl mx-auto fade-in">
+    <div class="glass-panel p-6">
+      <div class="flex justify-between items-center mb-6">
+        <div><h2 class="text-xl font-bold">核心功能管理</h2><p class="text-sm opacity-60 mt-1">编辑功能卡片</p></div>
+        <button onclick="openPiModal('features',null)" class="px-4 py-2 bg-orange-500 text-white rounded-xl text-sm font-bold hover:bg-orange-600 transition">+ 新增功能</button>
+      </div>
+      <div id="features-list" class="flex flex-col gap-3"></div>
+    </div>
+  </div>
+
+  <!-- MONITOR DASHBOARD -->
+  <div id="view-monitor" class="view-section max-w-7xl mx-auto fade-in">
+
+    <!-- 1. KPI 卡片（最顶） -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
+      <div class="glass-panel rounded-2xl p-5 border border-[var(--border-color)]"><div class="flex items-center justify-between mb-3"><div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center"><i class="ph-fill ph-cloud text-blue-500 text-xl"></i></div><span class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600">总量</span></div><p class="text-2xl font-bold" id="mon-kpi-total">--</p><p class="text-xs opacity-40 mt-1">总碳排放量 (kg)</p></div>
+      <div class="glass-panel rounded-2xl p-5 border border-[var(--border-color)]"><div class="flex items-center justify-between mb-3"><div class="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center"><i class="ph-fill ph-calendar-blank text-orange-500 text-xl"></i></div><span class="text-xs font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600" id="mon-kpi-monthly-label">--</span></div><p class="text-2xl font-bold" id="mon-kpi-monthly">--</p><p class="text-xs opacity-40 mt-1" id="mon-kpi-monthly-desc">排放量 (kg)</p></div>
+      <div class="glass-panel rounded-2xl p-5 border border-[var(--border-color)]"><div class="flex items-center justify-between mb-3"><div class="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center"><i class="ph-fill ph-warning text-red-500 text-xl"></i></div><span class="text-xs font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-600">预警</span></div><p class="text-2xl font-bold" id="mon-kpi-anomaly">--</p><p class="text-xs opacity-40 mt-1">异常事件数</p></div>
+      <div class="glass-panel rounded-2xl p-5 border border-[var(--border-color)]"><div class="flex items-center justify-between mb-3"><div class="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center"><i class="ph-fill ph-leaf text-green-500 text-xl"></i></div><span class="text-xs font-bold px-2 py-0.5 rounded-full bg-green-50 text-green-600">效率</span></div><p class="text-2xl font-bold" id="mon-kpi-efficiency">--</p><p class="text-xs opacity-40 mt-1">平均碳强度 (kg/unit)</p></div>
+    </div>
+
+    <!-- 2. 碳排异常检测分析 -->
+    <div class="glass-panel rounded-2xl p-6 mb-6">
+      <div class="flex justify-between items-center mb-2"><h3 class="font-bold text-base flex items-center gap-2 text-red-500"><i class="ph-bold ph-bell-ringing"></i> 碳排异常检测分析<span class="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full border border-red-200 ml-2" id="mon-anomaly-count">0 条</span></h3><button onclick="loadMonitor()" class="px-3 py-1.5 bg-blue-500 text-white rounded-lg text-xs font-bold"><i class="ph-bold ph-arrows-clockwise"></i> 刷新</button></div>
+      <span class="text-xs opacity-40">Isolation Forest 气泡图在上 · Z-score 区域异常指数在下 · 颜色越深偏离均值越大</span>
+      <!-- Isolation Forest 气泡图（上） -->
+      <div class="text-xs opacity-40 mt-3 mb-1">Isolation Forest · 气泡大小=异常数，颜色=最高分</div>
+      <div id="mon-chart-anomaly-bubble" style="height:320px;margin-bottom:16px;border-radius:8px;"></div>
+      <!-- Z-score 区域异常指数图（下） -->
+      <div class="text-xs opacity-40 mb-2">Z-score 区域异常指数 · 颜色越深偏离均值越大</div>
+      <div id="mon-chart-anomaly-map" style="height:220px;margin-bottom:16px;"></div>
+      <!-- 明细表 -->
+      <div class="overflow-auto rounded-lg border border-[var(--border-color)] max-h-64"><table class="w-full text-sm text-left"><thead class="bg-black/5 sticky top-0"><tr><th class="px-4 py-3 text-xs font-bold uppercase opacity-50">时间</th><th class="px-4 py-3 text-xs font-bold uppercase opacity-50">项目</th><th class="px-4 py-3 text-xs font-bold uppercase opacity-50">服务</th><th class="px-4 py-3 text-xs font-bold uppercase opacity-50">区域</th><th class="px-4 py-3 text-xs font-bold uppercase opacity-50 text-right">排放(kg)</th><th class="px-4 py-3 text-xs font-bold uppercase opacity-50 text-right">异常分</th><th class="px-4 py-3 text-xs font-bold uppercase opacity-50 text-center">状态</th></tr></thead><tbody id="mon-anomaly-table" class="divide-y divide-[var(--border-color)]"><tr><td colspan="7" class="p-8 text-center opacity-40">加载中...</td></tr></tbody></table></div>
+    </div>
+
+    <!-- 3. 区域排放占比 + 服务类型碳排分布 -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+      <div class="glass-panel rounded-2xl p-6"><h3 class="font-bold text-base flex items-center gap-2 mb-4"><i class="ph-fill ph-globe-hemisphere-west text-green-500"></i> 区域排放占比</h3><div id="mon-chart-pie" style="height:280px"></div></div>
+      <div class="glass-panel rounded-2xl p-6"><div class="flex justify-between items-center mb-3"><h3 class="font-bold text-base flex items-center gap-2"><i class="ph-fill ph-chart-pie-slice text-purple-500"></i> 服务类型碳排分布</h3><div class="flex gap-1" id="mon-svc-tabs"><button data-m="freq" onclick="monSvcTab(this,'freq')" class="px-2 py-1 text-xs rounded bg-purple-500 text-white">频率</button><button data-m="intensity" onclick="monSvcTab(this,'intensity')" class="px-2 py-1 text-xs rounded bg-gray-100 text-gray-600">碳强度</button><button data-m="total_kg" onclick="monSvcTab(this,'total_kg')" class="px-2 py-1 text-xs rounded bg-gray-100 text-gray-600">总排放</button></div></div><div id="mon-chart-svc" style="height:340px"></div></div>
+    </div>
+
+    <!-- 4. 月度碳排放趋势（tab改为2024/2025）+ 月度热力分布 -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+      <div class="glass-panel rounded-2xl p-6 lg:col-span-2"><div class="flex justify-between items-center mb-4"><h3 class="font-bold text-base flex items-center gap-2"><i class="ph-fill ph-trend-up text-blue-500"></i> 月度碳排放趋势</h3><div class="flex gap-2"><button onclick="monSetPeriod(2024)" id="mon-btn-6m" class="text-xs px-3 py-1 rounded-full border border-blue-300 bg-blue-50 text-blue-600 font-bold">2024</button><button onclick="monSetPeriod(2025)" id="mon-btn-12m" class="text-xs px-3 py-1 rounded-full border border-[var(--border-color)] opacity-50">2025</button></div></div><div id="mon-chart-trend" style="height:280px"></div></div>
+      <div class="glass-panel rounded-2xl p-6"><h3 class="font-bold text-base flex items-center gap-2 mb-4"><i class="ph-fill ph-calendar-dots text-pink-500"></i> 月度热力分布</h3><div id="mon-chart-heatmap" style="height:300px"></div></div>
+    </div>
+
+  </div>
+
+  <!-- EVOLUTION -->
+  <div id="view-evolution" class="view-section max-w-7xl mx-auto fade-in">
+    <div class="flex justify-end mb-4"><button onclick="loadEvolution()" class="px-4 py-2 bg-pink-500 text-white rounded-xl text-sm font-bold hover:bg-pink-600 transition"><i class="ph-bold ph-lightning"></i> 运行挖掘算法</button></div>
+    <div class="glass-panel p-6 rounded-2xl mb-6">
+      <div class="flex justify-between mb-4 flex-wrap gap-2">
+        <h3 class="font-bold text-base flex items-center gap-2"><i class="ph-fill ph-path text-orange-400"></i> 高碳排服务空间迁移追踪 (月度动画)</h3>
+        <div class="flex items-center gap-3">
+          <div class="flex gap-1 flex-wrap" id="evo-svc-tabs"></div>
+          <div class="text-xs opacity-40">X轴:区域 · 颜色:服务 · 高度:碳排(kg)</div>
+        </div>
+      </div>
+      <div id="evo-chart-migration" style="height:420px"></div>
+    </div>
+    <div class="glass-panel p-6 rounded-2xl mb-6">
+      <div class="flex justify-between mb-4 flex-wrap gap-2"><h3 class="font-bold text-base flex items-center gap-2"><i class="ph-fill ph-circles-four text-purple-400"></i> 成本-碳排气泡演变图 (季度动画)</h3><div class="text-xs opacity-50">X轴:成本($) · Y轴:碳排(kg) · 气泡:用量 · 颜色:项目</div></div>
+      <div id="evo-chart-bubble" style="height:400px"></div>
+    </div>
+    <!-- 季节性业务模式聚类 -->
+    <div class="glass-panel p-6 rounded-2xl mb-6">
+      <div class="flex justify-between items-center mb-1"><h3 class="font-bold text-base flex items-center gap-2"><i class="ph-fill ph-circles-three text-purple-500"></i> 季节性业务模式聚类</h3><span class="text-xs opacity-50 bg-black/5 px-2 py-0.5 rounded-full">K-Means · 3簇 · 复合面板</span></div>
+      <p class="text-xs opacity-50 mb-4">每个业务模式展示：服务组合占比 · 区域碳排分布 · 季节偏好趋势</p>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- 节能型 -->
+        <div style="border-radius:12px;background:rgba(34,197,94,0.05);border:1px solid rgba(34,197,94,0.2);padding:12px;">
+          <div class="text-sm font-bold mb-2" style="color:#22c55e;">🌿 节能型 <span id="evo-cluster-eco-n" class="text-xs font-normal opacity-60"></span></div>
+          <div class="text-xs opacity-50 mb-1">服务组合</div>
+          <div id="evo-chart-cluster-eco-svc" style="height:140px;"></div>
+          <div class="text-xs opacity-50 mb-1 mt-2">区域分布</div>
+          <div id="evo-chart-cluster-eco-rgn" style="height:100px;"></div>
+          <div class="text-xs opacity-50 mb-1 mt-2">季节偏好</div>
+          <div id="evo-chart-cluster-eco-season" style="height:80px;"></div>
+        </div>
+        <!-- 平衡型 -->
+        <div style="border-radius:12px;background:rgba(56,189,248,0.05);border:1px solid rgba(56,189,248,0.2);padding:12px;">
+          <div class="text-sm font-bold mb-2" style="color:#38bdf8;">⚖️ 平衡型 <span id="evo-cluster-balanced-n" class="text-xs font-normal opacity-60"></span></div>
+          <div class="text-xs opacity-50 mb-1">服务组合</div>
+          <div id="evo-chart-cluster-balanced-svc" style="height:140px;"></div>
+          <div class="text-xs opacity-50 mb-1 mt-2">区域分布</div>
+          <div id="evo-chart-cluster-balanced-rgn" style="height:100px;"></div>
+          <div class="text-xs opacity-50 mb-1 mt-2">季节偏好</div>
+          <div id="evo-chart-cluster-balanced-season" style="height:80px;"></div>
+        </div>
+        <!-- 高碳型 -->
+        <div style="border-radius:12px;background:rgba(248,113,113,0.05);border:1px solid rgba(248,113,113,0.2);padding:12px;">
+          <div class="text-sm font-bold mb-2" style="color:#f87171;">🔥 高碳型 <span id="evo-cluster-heavy-n" class="text-xs font-normal opacity-60"></span></div>
+          <div class="text-xs opacity-50 mb-1">服务组合</div>
+          <div id="evo-chart-cluster-heavy-svc" style="height:140px;"></div>
+          <div class="text-xs opacity-50 mb-1 mt-2">区域分布</div>
+          <div id="evo-chart-cluster-heavy-rgn" style="height:100px;"></div>
+          <div class="text-xs opacity-50 mb-1 mt-2">季节偏好</div>
+          <div id="evo-chart-cluster-heavy-season" style="height:80px;"></div>
+        </div>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="glass-panel p-6 rounded-2xl"><h3 class="font-bold text-base mb-1">⚡ 资源利用率与碳效关系</h3><p class="text-xs opacity-40 mb-3">各服务类型：平均资源用量 · 碳排强度 · 平均成本 三维状态分布</p><div id="evo-chart-eff" style="height:340px"></div></div>
+      <div class="glass-panel p-6 rounded-2xl"><h3 class="font-bold text-base mb-1">📊 碳排强度频率分布</h3><p class="text-xs opacity-40 mb-3">对数坐标直方图 · 拟合对数正态分布曲线</p><div id="evo-chart-freq" style="height:320px"></div></div>
+    </div>
+  </div>
+
+  <!-- DEPTH -->
+  <div id="view-depth" class="view-section max-w-7xl mx-auto fade-in">
+    <div class="flex justify-end mb-4"><button onclick="loadDepth()" class="px-4 py-2 bg-blue-500 text-white rounded-xl text-sm font-bold hover:bg-blue-600 transition"><i class="ph-bold ph-arrows-clockwise"></i> 刷新数据</button></div>
+    <div class="glass-panel p-6 rounded-2xl mb-6">
+      <div class="flex justify-between items-center mb-4 flex-wrap gap-2"><h3 class="font-bold text-base">🌍 碳排放时空分布格局 (季度 × 区域)</h3><div class="flex gap-1 flex-wrap" id="dep-spatial-tabs"></div></div>
+      <div id="dep-chart-spatial" style="height:360px"></div>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="glass-panel p-6 rounded-2xl lg:col-span-2"><div class="flex justify-between items-center mb-2 flex-wrap gap-2"><h3 class="font-bold text-base">🏔️ 碳排峰值事件过程追踪</h3><div class="flex items-center gap-2"><span id="dep-peak-label" class="text-xs opacity-50 bg-red-50 text-red-500 border border-red-200 px-2 py-0.5 rounded-full"></span><select id="dep-peak-sel" style="font-size:12px;padding:4px 10px;border-radius:8px;border:1px solid var(--border-color);background:transparent;color:inherit;cursor:pointer;"></select></div></div><p class="text-xs opacity-40 mb-3">以选定峰值日为中心，展示前9天到后4天各项目碳排传播时序（色带宽度=碳排量）</p><div id="dep-chart-peak" style="height:380px"></div></div>
+      <div class="glass-panel p-6 rounded-2xl lg:col-span-2 relative"><h3 class="font-bold text-base mb-4">🧊 区域碳强度空间分布</h3><div id="dep-chart-3d" style="height:580px"></div></div>
+      <div class="glass-panel p-6 rounded-2xl lg:col-span-2"><div class="flex justify-between items-center mb-4 flex-wrap gap-2"><h3 class="font-bold text-base">📅 碳排要素年际变率</h3><div class="flex gap-1" id="inter-tabs"><button class="tab-btn active" data-m="total" onclick="interSwitchTab(this)">碳排放量</button><button class="tab-btn" data-m="intensity" onclick="interSwitchTab(this)">碳排强度</button></div></div><p class="text-xs opacity-40 mb-3">以月份为横轴，对比各年度碳排指标的月度变化曲线，揭示年际差异与季节性规律</p><div id="dep-chart-inter" style="height:380px"></div></div>
+    </div>
+  </div>
+
+  <!-- FACTORS -->
+  <div id="view-factors" class="view-section max-w-7xl mx-auto fade-in">
+    <div class="flex justify-end mb-4"><button onclick="loadFactors()" class="px-4 py-2 bg-emerald-500 text-white rounded-xl text-sm font-bold hover:bg-emerald-600 transition"><i class="ph-bold ph-arrows-clockwise"></i> 刷新分析</button></div>
+
+    <!-- 典型个例（移至最顶） -->
+    <div class="glass-panel rounded-2xl p-6 mb-6">
+      <div class="flex justify-between items-center mb-1 flex-wrap gap-2">
+        <h3 class="font-bold text-base">🔍 典型高碳排个例深度综合剖析</h3>
+        <div class="flex items-center gap-2">
+          <span class="text-xs opacity-40">个例选择</span>
+          <select id="fac-case-selector" style="font-size:12px;padding:4px 10px;border-radius:8px;border:1px solid var(--border-color);background:transparent;color:inherit;cursor:pointer;max-width:260px;"></select>
+        </div>
+      </div>
+      <p class="text-xs opacity-40 mb-3">上：项目级多变量时序协同（碳排 / 碳强度 / 成本）；下：该服务在各区域的碳排总量与强度空间分布</p>
+      <div id="fac-chart-case-ts" style="height:280px"></div>
+      <div id="fac-chart-case-region" style="height:220px;margin-top:8px"></div>
+    </div>
+
+    <!-- 服务×区域热力矩阵 -->
+    <div class="glass-panel rounded-2xl p-6 mb-6">
+      <div class="flex justify-between items-center mb-1 flex-wrap gap-2">
+        <h3 class="font-bold text-base">🎯 服务类型—区域碳排差异与优化特征</h3>
+        <div class="flex gap-1" id="opt-tabs">
+          <button class="tab-btn active" data-m="emission" onclick="optSwitchTab(this)">碳排总量</button>
+          <button class="tab-btn" data-m="intensity" onclick="optSwitchTab(this)">碳排强度</button>
+        </div>
+      </div>
+      <p class="text-xs opacity-40 mb-3">行=服务类型，列=区域，色阶深浅表示碳排大小；悬停单元格可查看该服务/区域的汇总合计</p>
+      <div id="fac-chart-opt" style="height:500px"></div>
+    </div>
+
+    <!-- 关键因素排序（上）+ 作用路径卡片（下） -->
+    <div class="glass-panel rounded-2xl p-6 mb-6">
+      <h3 class="font-bold text-base mb-4">📌 关键因素贡献排序</h3>
+      <div id="fac-chart-ranking" style="height:360px"></div>
+    </div>
+    <div class="glass-panel rounded-2xl p-6 mb-6">
+      <div class="flex items-center justify-between mb-4"><h3 class="font-bold text-base">🧭 因素作用路径与影响维度</h3><span class="text-xs opacity-50">因素 → 维度 → 影响</span></div>
+      <div id="fac-mechanism" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </div>
+
+    <!-- 散点 / 服务 / 气泡 / 区域 -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+      <div class="glass-panel rounded-2xl p-6"><h3 class="font-bold text-base mb-4">📈 使用量与碳排联动分布</h3><div id="fac-chart-scatter" style="height:320px"></div></div>
+      <div class="glass-panel rounded-2xl p-6"><h3 class="font-bold text-base mb-4">🧱 服务类型影响分析</h3><div id="fac-chart-service" style="height:320px"></div></div>
+      <div class="glass-panel rounded-2xl p-6"><h3 class="font-bold text-base mb-4">🫧 单位服务碳强度四象限气泡图</h3><div class="text-xs opacity-50 mb-3">横轴=服务总使用量，纵轴=单位服务碳强度，气泡大小=服务总碳排放；以均值线划分四象限</div><div id="fac-chart-bubble" style="height:320px"></div></div>
+      <div class="glass-panel rounded-2xl p-6"><h3 class="font-bold text-base mb-4">🌍 区域部署影响分析</h3><div id="fac-chart-region" style="height:320px"></div></div>
+    </div>
+
+    <!-- 项目 / 时间趋势 -->
+    <div class="grid grid-cols-1 xl:grid-cols-5 gap-6 mb-6">
+      <div class="glass-panel rounded-2xl p-6 xl:col-span-2"><h3 class="font-bold text-base mb-4">🏷️ 项目主体责任分布</h3><div id="fac-chart-project" style="height:320px"></div></div>
+      <div class="glass-panel rounded-2xl p-6 border border-[var(--border-color)] xl:col-span-3"><h3 class="font-bold text-base mb-4">🕒 时间波动影响趋势</h3><div id="fac-chart-trend" style="height:320px"></div></div>
+    </div>
+
+    <!-- Top 卡片 + 数据量 + 智能结论（移至最底） -->
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-5 mb-6">
+      <div class="glass-panel rounded-2xl p-5 border border-[var(--border-color)]"><div class="text-xs opacity-50 mb-2">Top1关键因素</div><div class="text-xl font-black" id="fac-top1">--</div><div class="text-xs opacity-50 mt-2" id="fac-top1-dim">--</div></div>
+      <div class="glass-panel rounded-2xl p-5 border border-[var(--border-color)]"><div class="text-xs opacity-50 mb-2">Top2关键因素</div><div class="text-xl font-black" id="fac-top2">--</div><div class="text-xs opacity-50 mt-2" id="fac-top2-dim">--</div></div>
+      <div class="glass-panel rounded-2xl p-5 border border-[var(--border-color)]"><div class="text-xs opacity-50 mb-2">Top3关键因素</div><div class="text-xl font-black" id="fac-top3">--</div><div class="text-xs opacity-50 mt-2" id="fac-top3-dim">--</div></div>
+      <div class="glass-panel rounded-2xl p-5 border border-[var(--border-color)]"><div class="text-xs opacity-50 mb-2">实际用到的数据量</div><div class="text-xl font-black" id="fac-sample">--</div><div class="text-xs opacity-50 mt-2">当前页面实际参与分析的记录数</div></div>
+    </div>
+    <div class="glass-panel rounded-2xl p-5 border border-[var(--border-color)]">
+      <div class="flex items-start justify-between gap-4 flex-wrap"><div><h3 class="font-bold text-base flex items-center gap-2"><i class="ph-fill ph-sparkle text-emerald-500"></i> 智能结论摘要</h3><p class="text-xs opacity-50 mt-1">面向汇报的关键影响因素自动结论</p></div><span class="text-xs px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200">Explainable Insights</span></div>
+      <div id="fac-summary" class="mt-4 text-sm leading-7 opacity-80">加载中...</div>
+    </div>
+  </div>
+</div><!-- end main-content -->
+<script>
+var _cv='dashboard', _dlPage=1;
+function loadContent(view){
+  document.querySelectorAll('.view-section').forEach(function(e){e.classList.remove('active');});
+  document.querySelectorAll('.nav-item').forEach(function(e){e.classList.remove('active');});
+  var el=document.getElementById('view-'+view);
+  if(el){el.classList.add('active');el.classList.remove('fade-in');void el.offsetWidth;el.classList.add('fade-in');}
+  var mn=document.getElementById('menu-'+view); if(mn)mn.classList.add('active');
+  _cv=view;
+  var T={'dashboard':'控制台','monitor':'碳排监控中心','evolution':'模式识别与演变','depth':'时空分布分析','factors':'归因与优化','data-list':'数据列表','data-upload':'数据上传','users':'用户管理','profile':'个人中心','mgr-papers':'文档管理','mgr-images':'图片管理','mgr-comments':'评论管理','mgr-announce':'公告管理','mgr-scenarios':'应用场景','mgr-overview':'系统概述','mgr-features':'核心功能','model1-link':'模型1推荐'};
+  document.getElementById('page-title').textContent=T[view]||view;
+  if(view==='dashboard')loadDashboard();
+  else if(view==='data-list'){_dlPage=1;loadDataList();}
+  else if(view==='data-upload'){}
+  else if(view==='users')loadUsers();
+  else if(view==='profile')loadProfile();
+  else if(view==='mgr-papers')loadMgrPapers();
+  else if(view==='mgr-images')loadMgrImages();
+  else if(view==='mgr-comments')loadMgrComments();
+  else if(view==='mgr-announce')loadMgrAnnounce();
+  else if(view==='mgr-scenarios')loadMgrPageItems('scenarios','scenarios-list');
+  else if(view==='mgr-overview')loadMgrOverview();
+  else if(view==='mgr-features')loadMgrPageItems('features','features-list');
+  else if(view==='monitor')loadMonitor();
+  else if(view==='evolution')loadEvolution();
+  else if(view==='depth')loadDepth();
+  else if(view==='factors')loadFactors();
+}
+function toggleTheme(){
+  var d=document.documentElement;
+  var t=d.getAttribute('data-theme')==='dark'?'light':'dark';
+  d.setAttribute('data-theme',t);
+  document.getElementById('theme-icon').className=t==='dark'?'ph ph-sun':'ph ph-moon';
+  localStorage.setItem('theme',t);
+}
+function doLogout(){
+  if(!confirm('确认退出？'))return;
+  localStorage.removeItem('user'); location.href='/login';
+}
+function initUser(){
+  try{
+    var u=JSON.parse(localStorage.getItem('user')||'{}');
+    if(!u.username){location.href='/login';return;}
+    var el=document.getElementById('sidebar-user');
+    el.innerHTML='<div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#f97316,#ea580c);display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:15px;">'+((u.full_name||u.username).charAt(0).toUpperCase())+'</div><div><div style="font-size:12px;font-weight:700;">'+(u.full_name||u.username)+'</div><div style="font-size:10px;opacity:.5;">管理员</div></div>';
+  }catch(e){location.href='/login';}
+}
+async function loadDashboard(){
+  try{
+    var rs=await Promise.allSettled([
+      axios.get('/api/users?page=1&size=1'),
+      axios.get('/api/home/papers?page=1&size=1'),
+      axios.get('/api/home/images'),
+      axios.get('/api/home/comments?target_type=home&target_id=0&size=1'),
+      axios.get('/api/home/comments?target_type=paper&target_id=0&size=1')
+    ]);
+    if(rs[0].status==='fulfilled')document.getElementById('st-users').textContent=rs[0].value.data.total||0;
+    if(rs[1].status==='fulfilled')document.getElementById('st-papers').textContent=rs[1].value.data.total||0;
+    if(rs[2].status==='fulfilled')document.getElementById('st-images').textContent=(rs[2].value.data||[]).length;
+    var homeTotal=(rs[3].status==='fulfilled'?rs[3].value.data.total:0)||0;
+    var paperTotal=(rs[4].status==='fulfilled'?rs[4].value.data.total:0)||0;
+    document.getElementById('st-comments').textContent=homeTotal+paperTotal;
+  }catch(e){}
+}
+async function loadDataList(){
+  var tbl=document.getElementById('dl-table').value;
+  var q=document.getElementById('dl-search').value.trim();
+  var isEmissions=tbl==='dwd_carbon_emissions';
+  var isAdmin=(function(){try{return JSON.parse(localStorage.getItem('user')||'{}').role==='admin';}catch(e){return false;}})();
+  // 新增按钮可见性
+  var addBtn=document.getElementById('dl-add-btn');
+  if(addBtn) addBtn.style.display=(isEmissions&&isAdmin)?'inline-block':'none';
+  // 筛选栏可见性
+  var fb=document.getElementById('dl-filter-bar');
+  if(fb) fb.style.cssText=isEmissions?'display:flex!important;gap:8px;margin-bottom:16px;flex-wrap:wrap;':'display:none!important;';
+  var params='page='+_dlPage+'&size=20'+(q?'&search='+encodeURIComponent(q):'');
+  if(isEmissions){
+    var df=document.getElementById('dl-date-from').value;
+    var dt=document.getElementById('dl-date-to').value;
+    var rg=document.getElementById('dl-region').value;
+    var sv=document.getElementById('dl-service').value;
+    var pj=document.getElementById('dl-project').value;
+    if(df) params+='&date_from='+df;
+    if(dt) params+='&date_to='+dt;
+    if(rg) params+='&region='+encodeURIComponent(rg);
+    if(sv) params+='&service='+encodeURIComponent(sv);
+    if(pj) params+='&project_id='+encodeURIComponent(pj);
+  }
+  try{
+    var r=await axios.get('/api/data/list/'+tbl+'?'+params);
+    var items=r.data.items||[];
+    document.getElementById('dl-info').textContent='共 '+(r.data.total||0)+' 条 / 第'+_dlPage+' / '+r.data.total_pages+'页';
+    if(!items.length){document.getElementById('dl-table-wrap').innerHTML='<p class="opacity-50 text-sm py-8 text-center">暂无数据</p>';return;}
+    var cols=Object.keys(items[0]);
+    var showOps=isEmissions&&isAdmin;
+    var html='<table class="data-table"><thead><tr>'+cols.map(function(c){return '<th>'+c+'</th>';}).join('')+(showOps?'<th>操作</th>':'')+'</tr></thead><tbody>';
+    html+=items.map(function(row){
+      var cells=cols.map(function(c){return '<td class="text-xs max-w-xs truncate" title="'+String(row[c]||'')+'">'+String(row[c]===null||row[c]===undefined?'-':row[c])+'</td>';}).join('');
+      var ops=showOps?'<td style="white-space:nowrap;"><button onclick="openEmissionModal('+JSON.stringify(row).replace(/"/g,'&quot;')+')" style="padding:3px 8px;border-radius:6px;background:#dbeafe;color:#2563eb;border:none;cursor:pointer;font-size:12px;margin-right:4px;">编辑</button><button onclick="delEmission('+row.id+')" style="padding:3px 8px;border-radius:6px;background:#fee2e2;color:#dc2626;border:none;cursor:pointer;font-size:12px;">删除</button></td>':'';
+      return '<tr>'+cells+ops+'</tr>';
+    }).join('');
+    html+='</tbody></table>';
+    document.getElementById('dl-table-wrap').innerHTML=html;
+  }catch(e){document.getElementById('dl-table-wrap').innerHTML='<p class="text-red-500 text-sm py-4">加载失败：'+e.message+'</p>';}
+}
+function dlPage(d){_dlPage=Math.max(1,_dlPage+d);loadDataList();}
+function dlTableChange(){_dlPage=1;document.getElementById('dl-search').value='';dlResetFilter();loadDataList();}
+function dlResetFilter(){
+  ['dl-date-from','dl-date-to'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  ['dl-region','dl-service','dl-project'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('dl-search').value='';
+  _dlPage=1; loadDataList();
+}
+function openEmissionModal(row){
+  var isEdit=row&&row.id;
+  var cu=(function(){try{return JSON.parse(localStorage.getItem('user')||'{}').username||'';}catch(e){return '';}})();
+  var isDark=document.documentElement.getAttribute('data-theme')==='dark';
+  var bg=isDark?'#1e1e2e':'#fff';
+  var fields=[
+    {k:'usage_date',  label:'日期',     type:'date',   val:row?String(row.usage_date||'').slice(0,10):''},
+    {k:'project_id',  label:'项目',     type:'text',   val:row?row.project_id||'':''},
+    {k:'service',     label:'服务',     type:'text',   val:row?row.service||'':''},
+    {k:'region',      label:'区域',     type:'text',   val:row?row.region||'':''},
+    {k:'usage_amount',label:'用量',     type:'number', val:row?row.usage_amount||'':''},
+    {k:'carbon_emissions_kg',label:'碳排放(kg)',type:'number',val:row?row.carbon_emissions_kg||'':''},
+    {k:'cost_usd',    label:'费用(USD)',type:'number', val:row?row.cost_usd||'':''}
+  ];
+  var formHtml=fields.map(function(f){
+    return '<div style="margin-bottom:12px;"><label style="font-size:12px;opacity:.6;display:block;margin-bottom:4px;">'+f.label+'</label>'
+      +'<input id="em-'+f.k+'" type="'+f.type+'" value="'+f.val+'" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border-color);background:transparent;font-size:13px;box-sizing:border-box;"></div>';
+  }).join('');
+  var h='<div id="em-modal" onclick="if(event.target===this)this.remove()" style="position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(4px);z-index:9999;display:flex;align-items:center;justify-content:center;">'
+    +'<div style="background:'+bg+';border-radius:18px;padding:26px;width:92%;max-width:460px;max-height:90vh;overflow-y:auto;box-shadow:0 24px 64px rgba(0,0,0,.25);">'
+    +'<h3 style="font-size:15px;font-weight:800;margin:0 0 16px;">'+(isEdit?'编辑记录':'新增记录')+'</h3>'
+    +formHtml
+    +'<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">'
+    +'<button onclick="document.getElementById(\'em-modal\').remove()" style="padding:8px 16px;border-radius:8px;border:1.5px solid #ddd;background:transparent;cursor:pointer;font-size:13px;">取消</button>'
+    +'<button onclick="saveEmission('+(isEdit?row.id:'null')+',\''+cu+'\')" style="padding:8px 20px;border-radius:8px;background:var(--accent);color:#fff;border:none;cursor:pointer;font-size:13px;font-weight:700;">'+(isEdit?'保存':'新增')+'</button>'
+    +'</div></div></div>';
+  var old=document.getElementById('em-modal');if(old)old.remove();
+  document.body.insertAdjacentHTML('beforeend',h);
+}
+async function saveEmission(id,cu){
+  var fd=new FormData();
+  ['usage_date','project_id','service','region','usage_amount','carbon_emissions_kg','cost_usd'].forEach(function(k){
+    var el=document.getElementById('em-'+k); if(el) fd.append(k,el.value);
+  });
+  fd.append('current_user',cu);
+  try{
+    if(id) await axios.put('/api/data/emissions/'+id,fd);
+    else   await axios.post('/api/data/emissions',fd);
+    document.getElementById('em-modal').remove();
+    loadDataList();
+  }catch(e){alert('保存失败：'+(e.response&&e.response.data&&e.response.data.detail)||e.message);}
+}
+async function delEmission(id){
+  if(!confirm('确认删除 id='+id+' 的记录？此操作不可恢复。')) return;
+  var cu=(function(){try{return JSON.parse(localStorage.getItem('user')||'{}').username||'';}catch(e){return '';}})();
+  try{
+    await axios.delete('/api/data/emissions/'+id+'?current_user='+encodeURIComponent(cu));
+    loadDataList();
+  }catch(e){alert('删除失败：'+(e.response&&e.response.data&&e.response.data.detail)||e.message);}
+}
+async function handleUpload(input){
+  if(!input.files[0])return;
+  var fd=new FormData();fd.append('file',input.files[0]);
+  try{
+    var r=await axios.post('/api/data/upload',fd);
+    document.getElementById('upload-result').innerHTML='<p class="text-green-600 font-bold">上传成功: '+JSON.stringify(r.data)+'</p>';
+  }catch(e){document.getElementById('upload-result').innerHTML='<p class="text-red-500">上传失败</p>';}
+}
+var _usersPage=1,_usersSize=10,_usersTotalPages=1;
+async function loadUsers(){
+  try{
+    var search=document.getElementById('users-search').value.trim();
+    var url='/api/users?page='+_usersPage+'&size='+_usersSize+(search?'&search='+encodeURIComponent(search):'');
+    var r=await axios.get(url);
+    var d=r.data||{};
+    var users=d.items||d.users||[];
+    var total=d.total||0, pages=d.total_pages||1;
+    _usersTotalPages=pages;
+    document.getElementById('users-total').textContent=total;
+    document.getElementById('users-page').textContent=_usersPage;
+    document.getElementById('users-pages').textContent=pages;
+    document.getElementById('users-pager').style.display=pages>1?'flex':'none';
+    var isAdmin=(function(){try{var u=JSON.parse(localStorage.getItem('user')||'{}');return u.role==='admin';}catch(e){return false;}})();
+    if(isAdmin)document.getElementById('users-add-btn').style.display='inline-block';
+    var roleMap={'admin':'管理员','user':'普通用户'};
+    var formatDate=function(dt){if(!dt)return'-';var d=new Date(dt);return d.toLocaleDateString('zh-CN')+' '+d.toLocaleTimeString('zh-CN').slice(0,5);};
+    if(!users.length){document.getElementById('users-list').innerHTML='<p class="text-sm opacity-50 py-4">暂无用户</p>';return;}
+    var html='<table class="data-table w-full"><thead><tr><th>ID</th><th>用户名</th><th>姓名</th><th>邮箱</th><th>权限</th><th>注册时间</th>'+(isAdmin?'<th style="width:140px;">操作</th>':'')+'</tr></thead><tbody>'
+      +users.map(function(u){
+        var roleLabel=roleMap[u.role]||u.role||'普通用户';
+        var roleBadge=u.role==='admin'?'badge-red':'badge-gray';
+        var ops=isAdmin?'<td><button onclick="viewUserDetail('+u.id+')" style="padding:4px 8px;border-radius:6px;background:#f1f5f9;color:#334155;border:none;cursor:pointer;font-size:12px;margin-right:4px;">详情</button>'+(u.role==='user'?'<button onclick="openUserModal('+u.id+')" style="padding:4px 8px;border-radius:6px;background:#dbeafe;color:#2563eb;border:none;cursor:pointer;font-size:12px;margin-right:4px;">编辑</button><button onclick="delUser('+u.id+')" style="padding:4px 8px;border-radius:6px;background:#fee2e2;color:#dc2626;border:none;cursor:pointer;font-size:12px;">删除</button>':'')+'</td>':'';
+        var avatar=u.avatar_url?('<img src="'+u.avatar_url+'" style="width:24px;height:24px;border-radius:50%;object-fit:cover;border:1px solid var(--border-color);">'):('<span style="width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#f97316,#ea580c);color:#fff;font-size:11px;font-weight:700;">'+((u.full_name||u.username||'?').charAt(0).toUpperCase())+'</span>');
+        return '<tr><td>'+u.id+'</td><td><div style="display:flex;align-items:center;gap:8px;"><span>'+avatar+'</span><span class="font-mono text-xs">'+u.username+'</span></div></td><td>'+(u.full_name||'-')+'</td><td class="text-xs">'+(u.email||'-')+'</td><td><span class="badge '+roleBadge+'">'+roleLabel+'</span></td><td class="text-xs opacity-60">'+formatDate(u.created_at)+'</td>'+ops+'</tr>';
+      }).join('')
+      +'</tbody></table>';
+    document.getElementById('users-list').innerHTML=html;
+  }catch(e){console.error(e);document.getElementById('users-list').innerHTML='<p class="text-sm opacity-50">加载失败</p>';}
+}
+async function viewUserDetail(userId){
+  try{
+    var u=(await axios.get('/api/users/'+userId+'?current_user='+encodeURIComponent(JSON.parse(localStorage.getItem('user')||'{}').username))).data;
+    var roleMap={'admin':'管理员','user':'普通用户'};
+    var formatDate=function(dt){if(!dt)return'-';var d=new Date(dt);return d.toLocaleDateString('zh-CN')+' '+d.toLocaleTimeString('zh-CN').slice(0,5);};
+    var isDark=document.documentElement.getAttribute('data-theme')==='dark';
+    var bg=isDark?'#1e1e2e':'#fff';
+    var rows=[
+      ['用户名',u.username||'-'],['姓名',u.full_name||'-'],['英文名',u.english_name||'-'],
+      ['邮箱',u.email||'-'],['手机号',u.phone||'-'],['部门',u.department||'-'],
+      ['职位',u.position||'-'],['地址',u.address||'-'],['角色',roleMap[u.role]||u.role||'-'],
+      ['注册时间',formatDate(u.created_at)]
+    ];
+    var body=rows.map(function(r){return '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-color);"><span style="opacity:.6;font-size:13px;">'+r[0]+'</span><span style="font-size:13px;font-weight:600;">'+r[1]+'</span></div>';}).join('');
+    var h='<div id="user-ov" onclick="if(event.target===this)this.remove()" style="position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(4px);z-index:9999;display:flex;align-items:center;justify-content:center;">'
+      +'<div style="background:'+bg+';border-radius:18px;padding:26px;width:92%;max-width:420px;max-height:90vh;overflow-y:auto;box-shadow:0 24px 64px rgba(0,0,0,.25);">'
+      +'<h3 style="font-size:15px;font-weight:800;margin:0 0 12px;">用户详情</h3>'+body
+      +'<div style="display:flex;justify-content:flex-end;margin-top:14px;"><button onclick="document.getElementById(\'user-ov\').remove()" style="padding:8px 16px;border-radius:8px;border:1.5px solid #ddd;background:transparent;cursor:pointer;font-size:13px;">关闭</button></div>'
+      +'</div></div>';
+    var old=document.getElementById('user-ov');if(old)old.remove();
+    document.body.insertAdjacentHTML('beforeend',h);
+  }catch(e){alert('加载详情失败');}
+}
+function openUserModal(userId){
+  var isEdit=!!userId;
+  var isDark=document.documentElement.getAttribute('data-theme')==='dark';
+  var bg=isDark?'#1e1e2e':'#fff';
+  var h='<div id="user-ov" onclick="if(event.target===this)this.remove()" style="position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(4px);z-index:9999;display:flex;align-items:center;justify-content:center;">'
+    +'<div style="background:'+bg+';border-radius:18px;padding:26px;width:92%;max-width:480px;max-height:90vh;overflow-y:auto;box-shadow:0 24px 64px rgba(0,0,0,.25);">'
+    +'<h3 style="font-size:15px;font-weight:800;margin:0 0 16px;">'+(isEdit?'编辑用户':'新增用户')+'</h3>'
+    +'<input type="hidden" id="um-id" value="'+(isEdit?userId:'')+'">'
+    +'<div style="display:flex;flex-direction:column;gap:10px;">'
+    +'<div><label style="font-size:12px;opacity:.7;">用户名 *</label><input id="um-username" placeholder="用户名" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;background:transparent;"></div>'
+    +'<div><label style="font-size:12px;opacity:.7;">姓名</label><input id="um-full_name" placeholder="姓名" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;background:transparent;"></div>'
+    +'<div><label style="font-size:12px;opacity:.7;">邮箱</label><input id="um-email" placeholder="邮箱" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;background:transparent;"></div>'
+    +'<div><label style="font-size:12px;opacity:.7;">手机号</label><input id="um-phone" placeholder="手机号" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;background:transparent;"></div>'
+    +'<div><label style="font-size:12px;opacity:.7;">部门</label><input id="um-department" placeholder="部门" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;background:transparent;"></div>'
+    +'<div><label style="font-size:12px;opacity:.7;">职位</label><input id="um-position" placeholder="职位" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;background:transparent;"></div>'
+    +'<div><label style="font-size:12px;opacity:.7;">地址</label><input id="um-address" placeholder="地址" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;background:transparent;"></div>'
+    +'<div><label style="font-size:12px;opacity:.7;">英文名</label><input id="um-english_name" placeholder="英文名" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;background:transparent;"></div>'
+    +'<div><label style="font-size:12px;opacity:.7;">角色</label><select id="um-role" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;background:transparent;"><option value="user">普通用户</option></select></div>'
+    +(isEdit?'<div><label style="font-size:12px;opacity:.7;">新密码（留空则不修改）</label><input id="um-password" type="password" placeholder="新密码" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;background:transparent;"></div>':'<div><label style="font-size:12px;opacity:.7;">密码 *</label><input id="um-password" type="password" placeholder="密码" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;background:transparent;"></div>')
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">'
+    +'<button onclick="document.getElementById(\'user-ov\').remove()" style="padding:8px 16px;border-radius:8px;border:1.5px solid #ddd;background:transparent;cursor:pointer;font-size:13px;">取消</button>'
+    +'<button onclick="saveUser()" style="padding:8px 16px;border-radius:8px;background:#7c3aed;color:#fff;border:none;cursor:pointer;font-size:13px;font-weight:700;">保存</button>'
+    +'</div></div></div></div>';
+  var old=document.getElementById('user-ov');if(old)old.remove();
+  document.body.insertAdjacentHTML('beforeend',h);
+  if(isEdit){
+    axios.get('/api/users/'+userId+'?current_user='+encodeURIComponent(JSON.parse(localStorage.getItem('user')||'{}').username)).then(function(r){
+      var u=r.data;
+      document.getElementById('um-username').value=u.username||'';
+      document.getElementById('um-full_name').value=u.full_name||'';
+      document.getElementById('um-email').value=u.email||'';
+      document.getElementById('um-phone').value=u.phone||'';
+      document.getElementById('um-department').value=u.department||'';
+      document.getElementById('um-position').value=u.position||'';
+      document.getElementById('um-address').value=u.address||'';
+      document.getElementById('um-english_name').value=u.english_name||'';
+      document.getElementById('um-role').value=u.role||'user';
+    }).catch(function(){alert('加载用户信息失败');document.getElementById('user-ov').remove();});
+  }
+}
+async function saveUser(){
+  var id=document.getElementById('um-id').value;
+  var fd=new FormData();
+  fd.append('current_user',JSON.parse(localStorage.getItem('user')||'{}').username);
+  fd.append('username',document.getElementById('um-username').value.trim());
+  fd.append('full_name',document.getElementById('um-full_name').value.trim());
+  fd.append('email',document.getElementById('um-email').value.trim());
+  fd.append('phone',document.getElementById('um-phone').value.trim());
+  fd.append('department',document.getElementById('um-department').value.trim());
+  fd.append('position',document.getElementById('um-position').value.trim());
+  fd.append('address',document.getElementById('um-address').value.trim());
+  fd.append('english_name',document.getElementById('um-english_name').value.trim());
+  fd.append('role',document.getElementById('um-role').value);
+  var pwd=document.getElementById('um-password').value.trim();
+  if(pwd)fd.append('password',pwd);
+  try{
+    if(id){
+      if(!pwd)fd.delete('password');
+      await axios.put('/api/users/'+id,fd);
+    }else{
+      if(!document.getElementById('um-username').value.trim()||!document.getElementById('um-password').value.trim()){alert('请填写用户名和密码');return;}
+      await axios.post('/api/users',fd);
+    }
+    document.getElementById('user-ov').remove();loadUsers();
+  }catch(e){alert('保存失败: '+(e.response&&e.response.data?JSON.stringify(e.response.data):e.message));}
+}
+async function delUser(userId){
+  if(!confirm('确认删除该用户？'))return;
+  try{
+    var fd=new FormData();fd.append('current_user',JSON.parse(localStorage.getItem('user')||'{}').username);
+    await axios.delete('/api/users/'+userId,{data:fd});
+    loadUsers();
+  }catch(e){alert('删除失败: '+(e.response&&e.response.data?JSON.stringify(e.response.data):e.message));}
+}
+async function loadProfile(){
+  try{
+    var localUser=JSON.parse(localStorage.getItem('user')||'{}');
+    if(!localUser.username){
+      document.getElementById('profile-form').innerHTML='<p class="text-sm text-red-500">未登录，请重新登录</p>';
+      return;
+    }
+    var username=localUser.username;
+    var r=await axios.get('/api/profile/'+encodeURIComponent(username));
+    var u=r.data||{};
+    var roleMap={admin:'管理员',user:'普通用户'};
+    var avatar=u.avatar_url||localUser.avatar_url||'';
+    var avatarHtml=avatar
+      ?'<img id="pf-avatar-img" src="'+avatar+'" style="width:76px;height:76px;border-radius:50%;object-fit:cover;border:2px solid var(--border-color);">'
+      :'<div id="pf-avatar-img" style="width:76px;height:76px;border-radius:50%;background:linear-gradient(135deg,#f97316,#ea580c);display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;font-weight:700;">'+(username.charAt(0).toUpperCase())+'</div>';
+
+    document.getElementById('profile-form').innerHTML=''
+      +'<div class="space-y-4">'
+      +'<div style="display:flex;align-items:center;gap:14px;">'+avatarHtml
+      +'<div style="display:flex;flex-direction:column;gap:6px;">'
+      +'<input id="pf-avatar-file" type="file" accept="image/*" style="font-size:12px;">'
+      +'<button id="pf-avatar-btn" type="button" onclick="uploadMyAvatar()" style="padding:6px 12px;border-radius:8px;background:#0ea5e9;color:#fff;border:none;cursor:pointer;font-size:12px;font-weight:700;">上传头像</button>'
+      +'</div></div>'
+      +'<div><p class="text-xs opacity-50">用户名（只读）</p><input id="pf-username" value="'+(u.username||username)+'" readonly class="w-full rounded-lg border border-[var(--border-color)] bg-transparent px-3 py-2 text-sm opacity-70"></div>'
+      +'<div><p class="text-xs opacity-50">权限（只读）</p><input id="pf-role" value="'+(roleMap[u.role]||u.role||'普通用户')+'" readonly class="w-full rounded-lg border border-[var(--border-color)] bg-transparent px-3 py-2 text-sm opacity-70"></div>'
+      +'<div><p class="text-xs opacity-50">姓名</p><input id="pf-full_name" value="'+(u.full_name||'')+'" class="w-full rounded-lg border border-[var(--border-color)] bg-transparent px-3 py-2 text-sm"></div>'
+      +'<div><p class="text-xs opacity-50">邮箱</p><input id="pf-email" value="'+(u.email||'')+'" class="w-full rounded-lg border border-[var(--border-color)] bg-transparent px-3 py-2 text-sm"></div>'
+      +'<div><p class="text-xs opacity-50">手机号</p><input id="pf-phone" value="'+(u.phone||'')+'" class="w-full rounded-lg border border-[var(--border-color)] bg-transparent px-3 py-2 text-sm"></div>'
+      +'<div><p class="text-xs opacity-50">英文名</p><input id="pf-english_name" value="'+(u.english_name||'')+'" class="w-full rounded-lg border border-[var(--border-color)] bg-transparent px-3 py-2 text-sm"></div>'
+      +'<div><p class="text-xs opacity-50">部门</p><input id="pf-department" value="'+(u.department||'')+'" class="w-full rounded-lg border border-[var(--border-color)] bg-transparent px-3 py-2 text-sm"></div>'
+      +'<div><p class="text-xs opacity-50">职位</p><input id="pf-position" value="'+(u.position||'')+'" class="w-full rounded-lg border border-[var(--border-color)] bg-transparent px-3 py-2 text-sm"></div>'
+      +'<div><p class="text-xs opacity-50">地址</p><input id="pf-address" value="'+(u.address||'')+'" class="w-full rounded-lg border border-[var(--border-color)] bg-transparent px-3 py-2 text-sm"></div>'
+      +'<div style="padding-top:6px;"><button id="pf-save-btn" type="button" onclick="saveMyProfile()" style="padding:9px 14px;border-radius:10px;background:#16a34a;color:#fff;border:none;cursor:pointer;font-size:13px;font-weight:700;">保存个人信息</button></div>'
+      +'</div>';
+  }catch(e){
+    document.getElementById('profile-form').innerHTML='<p class="text-sm text-red-500">个人信息加载失败</p>';
+  }
+}
+
+async function uploadMyAvatar(){
+  try{
+    var localUser=JSON.parse(localStorage.getItem('user')||'{}');
+    var fileEl=document.getElementById('pf-avatar-file');
+    if(!fileEl||!fileEl.files||!fileEl.files[0]){alert('请先选择头像文件');return;}
+    var btn=document.getElementById('pf-avatar-btn');
+    if(btn){btn.disabled=true;btn.textContent='上传中...';}
+    var fd=new FormData();
+    fd.append('file',fileEl.files[0]);
+    fd.append('username',localUser.username);
+    var r=await axios.post('/api/upload/avatar',fd);
+    var url=(r.data&&r.data.url)||'';
+    if(url){
+      var img=document.getElementById('pf-avatar-img');
+      if(img&&img.tagName==='IMG')img.src=url;
+      localUser.avatar_url=url;
+      localStorage.setItem('user',JSON.stringify(localUser));
+      initUser();
+    }
+    if(btn){btn.disabled=false;btn.textContent='上传头像';}
+    alert('头像上传成功');
+  }catch(e){
+    var btn=document.getElementById('pf-avatar-btn');
+    if(btn){btn.disabled=false;btn.textContent='上传头像';}
+    alert('头像上传失败');
+  }
+}
+
+async function saveMyProfile(){
+  try{
+    var localUser=JSON.parse(localStorage.getItem('user')||'{}');
+    var username=localUser.username;
+    var btn=document.getElementById('pf-save-btn');
+    if(btn){btn.disabled=true;btn.textContent='保存中...';}
+    var fd=new FormData();
+    fd.append('current_user',username);
+    fd.append('full_name',document.getElementById('pf-full_name').value.trim());
+    fd.append('email',document.getElementById('pf-email').value.trim());
+    fd.append('phone',document.getElementById('pf-phone').value.trim());
+    fd.append('english_name',document.getElementById('pf-english_name').value.trim());
+    fd.append('department',document.getElementById('pf-department').value.trim());
+    fd.append('position',document.getElementById('pf-position').value.trim());
+    fd.append('address',document.getElementById('pf-address').value.trim());
+    await axios.put('/api/profile/'+encodeURIComponent(username),fd);
+
+    localUser.full_name=document.getElementById('pf-full_name').value.trim();
+    localUser.email=document.getElementById('pf-email').value.trim();
+    localStorage.setItem('user',JSON.stringify(localUser));
+    initUser();
+
+    if(btn){btn.disabled=false;btn.textContent='保存个人信息';}
+    alert('个人信息已保存');
+  }catch(e){
+    var btn=document.getElementById('pf-save-btn');
+    if(btn){btn.disabled=false;btn.textContent='保存个人信息';}
+    alert('保存失败: '+(e.response&&e.response.data?JSON.stringify(e.response.data):e.message));
+  }
+}
+// MGR PAPERS
+async function loadMgrPapers(){
+  try{
+    var r=await axios.get('/api/home/papers?page=1&size=50');
+    var items=r.data.items||[];
+    var el=document.getElementById('papers-mgr-list');
+    if(!items.length){el.innerHTML='<p class="opacity-50 text-sm py-4">暂无论文</p>';return;}
+    el.innerHTML=items.map(function(p){
+      return '<div style="display:flex;align-items:flex-start;gap:14px;padding:14px 16px;border-radius:12px;border:1px solid var(--border-color);background:rgba(0,0,0,.02);">'
+        +'<div style="flex:1;"><div style="font-size:13px;font-weight:700;margin-bottom:4px;">'+p.title+'</div>'
+        +'<div style="font-size:11px;opacity:.5;">'+( p.authors||'')+' · '+(p.pub_year||'')+'</div></div>'
+        +'<div style="display:flex;gap:6px;flex-shrink:0;">'
+        +'<button onclick="openPaperModal('+JSON.stringify(p).replace(/"/g,'&quot;')+')" style="padding:4px 10px;border-radius:7px;font-size:11px;background:#ede9fe;color:#7c3aed;border:none;cursor:pointer;">编辑</button>'
+        +'<button onclick="delPaper('+p.id+')" style="padding:4px 10px;border-radius:7px;font-size:11px;background:#fee2e2;color:#dc2626;border:none;cursor:pointer;">删除</button>'
+        +'</div></div>';
+    }).join('');
+  }catch(e){}
+}
+function openPaperModal(p){
+  var isDark=document.documentElement.getAttribute('data-theme')==='dark';
+  var bg=isDark?'#1e1e2e':'#fff';
+  var id=p?p.id:'',t=p?p.title:'',au=p?(p.authors||''):'',ab=p?(p.abstract||''):'',yr=p?(p.pub_year||''):'',jn=p?(p.journal||''):'',kw=p?(p.keywords||''):'';
+  var h='<div id="paper-ov" onclick="if(event.target===this)this.remove()" style="position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(4px);z-index:9999;display:flex;align-items:center;justify-content:center;">'
+    +'<div style="background:'+bg+';border-radius:18px;padding:26px;width:92%;max-width:560px;max-height:90vh;overflow-y:auto;box-shadow:0 24px 64px rgba(0,0,0,.25);">'
+    +'<h3 style="font-size:15px;font-weight:800;margin:0 0 16px;">'+(id?'编辑':'新建')+'论文</h3>'
+    +'<input type="hidden" id="pm-id" value="'+id+'">'
+    +'<div style="display:flex;flex-direction:column;gap:8px;">'
+    +'<input id="pm-title" placeholder="标题" value="'+t+'" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;">'
+    +'<input id="pm-authors" placeholder="作者" value="'+au+'" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;">'
+    +'<div style="display:flex;gap:8px;"><input id="pm-year" placeholder="年份" value="'+yr+'" style="flex:1;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;"><input id="pm-journal" placeholder="期刊" value="'+jn+'" style="flex:2;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;"></div>'
+    +'<input id="pm-kw" placeholder="关键词(逗号分隔)" value="'+kw+'" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;">'
+    +'<textarea id="pm-abstract" rows="4" placeholder="摘要" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;resize:vertical;">'+ab+'</textarea>'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">'
+    +'<button onclick="document.getElementById(\'paper-ov\').remove()" style="padding:8px 16px;border-radius:8px;border:1.5px solid #ddd;background:transparent;cursor:pointer;font-size:13px;">取消</button>'
+    +'<button onclick="savePaper()" style="padding:8px 16px;border-radius:8px;background:#7c3aed;color:#fff;border:none;cursor:pointer;font-size:13px;font-weight:700;">保存</button>'
+    +'</div></div></div></div>';
+  var old=document.getElementById('paper-ov');if(old)old.remove();
+  document.body.insertAdjacentHTML('beforeend',h);
+}
+async function savePaper(){
+  var id=document.getElementById('pm-id').value;
+  var fd=new FormData();
+  fd.append('title',document.getElementById('pm-title').value.trim());
+  fd.append('authors',document.getElementById('pm-authors').value.trim());
+  fd.append('pub_year',document.getElementById('pm-year').value.trim());
+  fd.append('journal',document.getElementById('pm-journal').value.trim());
+  fd.append('keywords',document.getElementById('pm-kw').value.trim());
+  fd.append('abstract',document.getElementById('pm-abstract').value.trim());
+  try{
+    if(id)await axios.put('/api/home/papers/'+id,fd);
+    else await axios.post('/api/home/papers',fd);
+    document.getElementById('paper-ov').remove();loadMgrPapers();
+  }catch(e){alert('保存失败: '+(e.response&&e.response.data?JSON.stringify(e.response.data):e.message));}
+}
+async function delPaper(id){
+  if(!confirm('确认删除此论文？'))return;
+  try{await axios.delete('/api/home/papers/'+id);loadMgrPapers();}catch(e){alert('删除失败');}
+}
+// MGR IMAGES
+async function loadMgrImages(){
+  try{
+    var r=await axios.get('/api/home/images');
+    var imgs=r.data||[];
+    var el=document.getElementById('images-grid');
+    if(!imgs.length){el.innerHTML='<p class="col-span-4 text-sm opacity-50 py-8 text-center">暂无图片</p>';return;}
+    el.innerHTML=imgs.map(function(img){
+      return '<div style="position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--border-color);">'
+        +'<img src="'+img.url+'" style="width:100%;height:120px;object-fit:cover;display:block;">'
+        +'<div style="position:absolute;top:6px;right:6px;">'
+        +'<button onclick="delImage('+img.id+')" style="width:26px;height:26px;border-radius:50%;background:rgba(220,38,38,.85);color:#fff;border:none;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;">\u00d7</button>'
+        +'</div></div>';
+    }).join('');
+  }catch(e){}
+}
+async function uploadImage(input){
+  var files=input.files;
+  for(var i=0;i<files.length;i++){
+    var fd=new FormData();fd.append('image',files[i]);
+    try{await axios.post('/api/home/images',fd);}catch(e){alert('上传失败: '+files[i].name);}
+  }
+  loadMgrImages();
+}
+async function delImage(id){
+  if(!confirm('确认删除此图片？'))return;
+  try{await axios.delete('/api/home/images/'+id);loadMgrImages();}catch(e){alert('删除失败');}
+}
+// MGR COMMENTS
+var _cmtPage=1,_cmtType='all',_cmtTotal=0;
+async function loadMgrComments(){
+  try{
+    var el=document.getElementById('comments-mgr-list');
+    el.innerHTML='<p class="opacity-50 text-sm py-6 text-center">加载中...</p>';
+    // target_type=all 由后端统一返回所有评论，单独类型则精确查询
+    var params='page='+_cmtPage+'&size=100';
+    if(_cmtType==='all') params+='&target_type=all';
+    else params+='&target_type='+_cmtType+'&target_id=0';
+    var r=await axios.get('/api/home/comments?'+params);
+    var allItems=r.data.items||[];
+    _cmtTotal=r.data.total||0;
+    if(!allItems.length){el.innerHTML='<p class="opacity-50 text-sm py-6 text-center">暂无评论数据</p>';return;}
+    var typeColors={home:'#dbeafe color:#1d4ed8',paper:'#dcfce7 color:#16a34a',default:'#f3f4f6 color:#374151'};
+    el.innerHTML='<div style="margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;"><span style="font-size:12px;opacity:.5;">共 '+_cmtTotal+' 条评论</span><div style="display:flex;gap:6px;"><button onclick="_cmtType=\'all\';_cmtPage=1;loadMgrComments()" style="padding:3px 10px;border-radius:6px;font-size:11px;background:'+((_cmtType==='all')?'#f97316;color:#fff':'#f1f5f9;color:#555')+';border:none;cursor:pointer;">全部</button><button onclick="_cmtType=\'home\';_cmtPage=1;loadMgrComments()" style="padding:3px 10px;border-radius:6px;font-size:11px;background:'+((_cmtType==='home')?'#f97316;color:#fff':'#f1f5f9;color:#555')+';border:none;cursor:pointer;">首页弹幕</button></div></div>'
+      +allItems.map(function(c){
+        var typeTag=c.target_type==='home'?'<span style="font-size:10px;padding:1px 7px;border-radius:8px;background:#dbeafe;color:#1d4ed8;margin-left:6px;">首页</span>':'<span style="font-size:10px;padding:1px 7px;border-radius:8px;background:#dcfce7;color:#16a34a;margin-left:6px;">论文</span>';
+        var time=c.created_at?'<span style="font-size:10px;opacity:.4;margin-left:6px;">'+new Date(c.created_at).toLocaleString('zh-CN')+'</span>':'';
+        return '<div style="display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-radius:12px;border:1px solid var(--border-color);margin-bottom:8px;background:rgba(0,0,0,.015);">'
+          +'<div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#f97316,#ea580c);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;flex-shrink:0;">'+((c.username||'?').charAt(0).toUpperCase())+'</div>'
+          +'<div style="flex:1;min-width:0;">'
+          +'<div style="display:flex;align-items:center;flex-wrap:wrap;gap:2px;margin-bottom:4px;"><span style="font-size:13px;font-weight:700;">'+c.username+'</span>'+typeTag+time+'</div>'
+          +'<div style="font-size:13px;color:var(--text-secondary);line-height:1.5;word-break:break-all;">'+c.content+'</div>'
+          +'</div>'
+          +'<button onclick="delComment('+c.id+')" style="padding:5px 11px;border-radius:8px;font-size:11px;font-weight:600;background:#fee2e2;color:#dc2626;border:none;cursor:pointer;flex-shrink:0;transition:all .15s;" onmouseover="this.style.background=\'#dc2626\';this.style.color=\'#fff\'" onmouseout="this.style.background=\'#fee2e2\';this.style.color=\'#dc2626\'">删除</button>'
+          +'</div>';
+      }).join('');
+  }catch(e){console.error('loadMgrComments error',e);document.getElementById('comments-mgr-list').innerHTML='<p class="text-red-500 text-sm py-4 text-center">加载失败，请检查数据库连接</p>';}
+}
+async function delComment(id){
+  if(!confirm('确认删除此评论？'))return;
+  try{await axios.delete('/api/home/comments/'+id);loadMgrComments();}catch(e){alert('删除失败: '+(e.response&&e.response.data?JSON.stringify(e.response.data):e.message));}
+}
+// MGR ANNOUNCE
+async function loadMgrAnnounce(){
+  try{
+    var r=await axios.get('/api/home/announcements');
+    var el=document.getElementById('ann-mgr-list');
+    var items=r.data||[];
+    if(!items.length){el.innerHTML='<p class="opacity-50 text-sm py-4">暂无公告</p>';return;}
+    el.innerHTML=items.map(function(a){
+      return '<div style="display:flex;align-items:flex-start;gap:14px;padding:14px 16px;border-radius:12px;border:1px solid var(--border-color);background:rgba(0,0,0,.02);">'
+        +'<div style="flex:1;"><div style="font-size:13px;font-weight:700;margin-bottom:3px;">'+(a.is_pinned?'📌 ':'')+a.title+'</div>'
+        +'<div style="font-size:12px;opacity:.6;margin-bottom:4px;">'+a.content+'</div>'
+        +'<div style="font-size:10px;opacity:.4;font-family:monospace;">'+a.type+' · '+new Date(a.created_at).toLocaleDateString('zh-CN')+'</div></div>'
+        +'<div style="display:flex;gap:6px;flex-shrink:0;">'
+        +'<button data-aid="'+a.id+'" onclick="annEdit(this)" style="padding:4px 10px;border-radius:7px;font-size:11px;background:#fef3c7;color:#d97706;border:none;cursor:pointer;">编辑</button>'
+        +'<button onclick="delAnn('+a.id+')" style="padding:4px 10px;border-radius:7px;font-size:11px;background:#fee2e2;color:#dc2626;border:none;cursor:pointer;">删除</button>'
+        +'</div></div>';
+    }).join('');
+    window._annData=items;
+  }catch(e){}
+}
+function annEdit(btn){
+  var id=parseInt(btn.dataset.aid);
+  var a=(window._annData||[]).find(function(x){return x.id===id;});
+  if(a)openAnnModal(a);
+}
+function openAnnModal(a){
+  var isDark=document.documentElement.getAttribute('data-theme')==='dark',bg=isDark?'#1e1e2e':'#fff';
+  var id=a?a.id:'',t=a?a.title:'',ct=a?(a.content||''):'',tp=a?(a.type||'info'):'info',pin=a?!!a.is_pinned:false;
+  var h='<div id="ann-ov" onclick="if(event.target===this)this.remove()" style="position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(4px);z-index:9999;display:flex;align-items:center;justify-content:center;">'
+    +'<div style="background:'+bg+';border-radius:18px;padding:26px;width:92%;max-width:480px;box-shadow:0 24px 64px rgba(0,0,0,.25);">'
+    +'<h3 style="font-size:15px;font-weight:800;margin:0 0 16px;">'+(id?'编辑':'新建')+'公告</h3>'
+    +'<input type="hidden" id="ann-id" value="'+id+'">'
+    +'<div style="display:flex;flex-direction:column;gap:8px;">'
+    +'<input id="ann-title" placeholder="标题" value="'+t+'" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;">'
+    +'<textarea id="ann-content" rows="4" placeholder="内容" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;resize:vertical;">'+ct+'</textarea>'
+    +'<select id="ann-type" style="border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;"><option value="info" '+(tp==='info'?'selected':'')+'>信息</option><option value="success" '+(tp==='success'?'selected':'')+'>成功</option><option value="warning" '+(tp==='warning'?'selected':'')+'>警告</option><option value="danger" '+(tp==='danger'?'selected':'')+'>危险</option></select>'
+    +'<label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input type="checkbox" id="ann-pin" '+(pin?'checked':'')+'> 置顶</label>'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">'
+    +'<button onclick="document.getElementById(\'ann-ov\').remove()" style="padding:8px 16px;border-radius:8px;border:1.5px solid #ddd;background:transparent;cursor:pointer;font-size:13px;">取消</button>'
+    +'<button onclick="saveAnn()" style="padding:8px 16px;border-radius:8px;background:#f59e0b;color:#fff;border:none;cursor:pointer;font-size:13px;font-weight:700;">保存</button>'
+    +'</div></div></div></div>';
+  var old=document.getElementById('ann-ov');if(old)old.remove();
+  document.body.insertAdjacentHTML('beforeend',h);
+}
+async function saveAnn(){
+  var id=document.getElementById('ann-id').value;
+  var fd=new FormData();
+  fd.append('title',document.getElementById('ann-title').value.trim());
+  fd.append('content',document.getElementById('ann-content').value.trim());
+  fd.append('type',document.getElementById('ann-type').value);
+  fd.append('is_pinned',document.getElementById('ann-pin').checked?1:0);
+  fd.append('is_active',1);
+  try{
+    if(id)await axios.put('/api/home/announcements/'+id,fd);
+    else await axios.post('/api/home/announcements',fd);
+    document.getElementById('ann-ov').remove();loadMgrAnnounce();
+  }catch(e){alert('保存失败: '+(e.response&&e.response.data?JSON.stringify(e.response.data):e.message));}
+}
+async function delAnn(id){
+  if(!confirm('确认删除此公告？'))return;
+  try{await axios.delete('/api/home/announcements/'+id);loadMgrAnnounce();}catch(e){alert('删除失败');}
+}
+// MGR PAGE ITEMS (scenarios / features)
+async function loadMgrPageItems(key,listId){
+  try{
+    var r=await axios.get('/api/home/pages?key='+key);
+    var items=r.data||[];
+    var el=document.getElementById(listId);
+    if(!items.length){el.innerHTML='<p class="opacity-50 text-sm py-8 text-center">暂无内容，点击右上角新增</p>';return;}
+    el.innerHTML=items.map(function(i){
+      var ts=JSON.stringify(i).replace(/"/g,'&quot;');
+      var imgHtml=i.image_url?'<img src="'+i.image_url+'" style="width:52px;height:52px;object-fit:cover;border-radius:8px;flex-shrink:0;border:1px solid #e5e7eb;">':'<div style="width:52px;height:52px;border-radius:8px;background:linear-gradient(135deg,'+(i.color||'#f97316')+',#ea580c);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span style="font-size:18px;color:#fff;">'+(i.icon||'📌')+'</span></div>';
+      return '<div style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;border:1px solid var(--border-color);background:rgba(0,0,0,.02);margin-bottom:8px;">'
+        +imgHtml
+        +'<div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:700;margin-bottom:3px;">'+i.title+'</div><div style="font-size:11px;opacity:.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+(i.content||'').slice(0,80)+'</div></div>'
+        +'<div style="display:flex;gap:6px;flex-shrink:0;">'
+        +'<button onclick="openPiModal(\''+key+'\',JSON.parse(this.dataset.i))" data-i="'+ts+'" style="padding:5px 12px;border-radius:8px;font-size:11px;font-weight:600;background:#dbeafe;color:#2563eb;border:none;cursor:pointer;">编辑</button>'
+        +'<button onclick="delPageItem(\''+key+'\','+i.id+')" style="padding:5px 12px;border-radius:8px;font-size:11px;font-weight:600;background:#fee2e2;color:#dc2626;border:none;cursor:pointer;">删除</button>'
+        +'</div></div>';
+    }).join('');
+  }catch(e){console.error('loadMgrPageItems',e);}
+}
+function openPiModal(key,item){
+  var isDark=document.documentElement.getAttribute('data-theme')==='dark',bg=isDark?'#1e1e2e':'#fff';
+  var id=item?item.id:'',t=item?item.title:'',ct=item?(item.content||''):'',cl=item?(item.color||'#f97316'):'#f97316',ic=item?(item.icon||''):'',imgUrl=item?(item.image_url||''):'';
+  var labels={scenarios:'应用场景',features:'核心功能'};
+  var imgPreview=imgUrl
+    ?'<div style="position:relative;display:inline-block;"><img id="pi-img-preview" src="'+imgUrl+'" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;display:block;"><button type="button" onclick="piClearImg()" style="position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;background:rgba(220,38,38,.85);color:#fff;border:none;cursor:pointer;font-size:12px;line-height:1;">×</button></div>'
+    :'<div id="pi-img-preview" style="display:none;"></div>';
+  var h='<div id="pi-ov" onclick="if(event.target===this)this.remove()" style="position:fixed;inset:0;background:rgba(0,0,0,.5);backdrop-filter:blur(4px);z-index:9999;display:flex;align-items:center;justify-content:center;">'
+    +'<div style="background:'+bg+';border-radius:18px;padding:26px;width:92%;max-width:520px;max-height:92vh;overflow-y:auto;box-shadow:0 24px 64px rgba(0,0,0,.3);">'
+    +'<h3 style="font-size:15px;font-weight:800;margin:0 0 16px;">'+(id?'编辑':'新增')+(labels[key]||key)+'</h3>'
+    +'<input type="hidden" id="pi-id" value="'+id+'">'
+    +'<input type="hidden" id="pi-key" value="'+key+'">'
+    +'<input type="hidden" id="pi-img-url" value="'+imgUrl+'">'
+    +'<div style="display:flex;flex-direction:column;gap:10px;">'
+    +'<div><label style="font-size:11px;opacity:.6;display:block;margin-bottom:4px;">标题 *</label><input id="pi-title" placeholder="场景标题" value="'+t+'" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;"></div>'
+    +'<div><label style="font-size:11px;opacity:.6;display:block;margin-bottom:4px;">内容描述</label><textarea id="pi-content" rows="4" placeholder="详细描述该场景的功能与价值..." style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;resize:vertical;">'+ct+'</textarea></div>'
+    +'<div style="display:flex;gap:10px;"><div style="flex:1;"><label style="font-size:11px;opacity:.6;display:block;margin-bottom:4px;">图标(emoji)</label><input id="pi-icon" placeholder="如 🏭 📊" value="'+ic+'" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;"></div><div><label style="font-size:11px;opacity:.6;display:block;margin-bottom:4px;">主题色</label><input type="color" id="pi-color" value="'+cl+'" style="width:52px;height:38px;border-radius:8px;border:1.5px solid #ddd;cursor:pointer;"></div></div>'
+    +'<div><label style="font-size:11px;opacity:.6;display:block;margin-bottom:6px;">封面图片</label>'
+    +imgPreview
+    +'<label style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:7px 14px;border-radius:8px;background:#f1f5f9;border:1.5px dashed #cbd5e1;cursor:pointer;font-size:12px;color:#475569;transition:all .2s;" onmouseover="this.style.borderColor=\'#f97316\';this.style.color=\'#f97316\'" onmouseout="this.style.borderColor=\'#cbd5e1\';this.style.color=\'#475569\'">'
+    +'<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>'
+    +'选择图片<input type="file" id="pi-img-file" accept="image/*" style="display:none;" onchange="piPreviewImg(this)"></label></div>'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">'
+    +'<button onclick="document.getElementById(\'pi-ov\').remove()" style="padding:9px 18px;border-radius:8px;border:1.5px solid #ddd;background:transparent;cursor:pointer;font-size:13px;">取消</button>'
+    +'<button onclick="savePiItem()" style="padding:9px 18px;border-radius:8px;background:#3b82f6;color:#fff;border:none;cursor:pointer;font-size:13px;font-weight:700;">保存</button>'
+    +'</div></div></div></div>';
+  var old=document.getElementById('pi-ov');if(old)old.remove();
+  document.body.insertAdjacentHTML('beforeend',h);
+}
+function piPreviewImg(input){
+  if(!input.files||!input.files[0])return;
+  var url=URL.createObjectURL(input.files[0]);
+  var prev=document.getElementById('pi-img-preview');
+  prev.style.display='block';
+  prev.innerHTML='<div style="position:relative;display:inline-block;width:100%;"><img src="'+url+'" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;display:block;"><button type="button" onclick="piClearImg()" style="position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;background:rgba(220,38,38,.85);color:#fff;border:none;cursor:pointer;font-size:12px;">×</button></div>';
+}
+function piClearImg(){
+  document.getElementById('pi-img-url').value='';
+  document.getElementById('pi-img-preview').innerHTML='';
+  document.getElementById('pi-img-preview').style.display='none';
+  var f=document.getElementById('pi-img-file');if(f)f.value='';
+}
+async function savePiItem(){
+  var id=document.getElementById('pi-id').value;
+  var key=document.getElementById('pi-key').value;
+  var fileInput=document.getElementById('pi-img-file');
+  var fd=new FormData();
+  fd.append('key',key);
+  fd.append('title',document.getElementById('pi-title').value.trim());
+  fd.append('content',document.getElementById('pi-content').value.trim());
+  fd.append('color',document.getElementById('pi-color').value);
+  fd.append('icon',document.getElementById('pi-icon').value.trim());
+  fd.append('sort_order',0);
+  if(fileInput&&fileInput.files&&fileInput.files[0]){
+    fd.append('image',fileInput.files[0]);
+  }
+  var btn=document.querySelector('#pi-ov button[onclick="savePiItem()"]');
+  if(btn){btn.disabled=true;btn.textContent='保存中...';}
+  try{
+    if(id)await axios.put('/api/home/pages/'+id,fd);
+    else await axios.post('/api/home/pages',fd);
+    document.getElementById('pi-ov').remove();
+    loadMgrPageItems(key,key+'-list');
+  }catch(e){alert('保存失败: '+(e.response&&e.response.data?JSON.stringify(e.response.data):e.message));}
+}
+async function delPageItem(key,id){
+  if(!confirm('确认删除该条目？'))return;
+  try{await axios.delete('/api/home/pages/'+id);loadMgrPageItems(key,key+'-list');}catch(e){alert('删除失败');}
+}
+// OVERVIEW MANAGEMENT
+async function loadMgrOverview(){
+  try{
+    var rb=await axios.get('/api/home/pages?key=overview_bg');
+    var eb=document.getElementById('ov-bg-preview');
+    eb.textContent=rb.data.length?rb.data[0].content:'暂无内容，点击编辑背景添加';
+  }catch(e){}
+  try{var r2=await axios.get('/api/home/tech_tags');renderTechTagList(r2.data||[]);}catch(e){}
+  try{var r3=await axios.get('/api/home/lang_stats');renderLangList(r3.data||[]);}catch(e){}
+}
+function renderTechTagList(tags){
+  var el=document.getElementById('tech-tag-list');
+  if(!tags.length){el.innerHTML='<p class="opacity-40 text-sm py-2">暂无标签</p>';return;}
+  el.innerHTML=tags.map(function(t){
+    return '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;border:1px solid var(--border-color);background:rgba(0,0,0,.02);">'
+      +'<span style="width:12px;height:12px;border-radius:50%;background:'+t.color+';display:inline-block;"></span>'
+      +'<div style="flex:1;"><div style="font-size:13px;font-weight:700;">'+t.name+'</div><div style="font-size:11px;opacity:.5;">'+(t.description||'')+'</div></div>'
+      +'<button data-tid="'+t.id+'" onclick="ovEditTag(this)" style="padding:4px 10px;border-radius:7px;font-size:11px;background:#e0f2fe;color:#0284c7;border:none;cursor:pointer;">编辑</button>'
+      +'<button onclick="delTechTag('+t.id+')" style="padding:4px 10px;border-radius:7px;font-size:11px;background:#fee2e2;color:#dc2626;border:none;cursor:pointer;">删除</button>'
+      +'</div>';
+  }).join('');
+  window._techTagsData=tags;
+}
+function renderLangList(langs){
+  var total=langs.reduce(function(s,l){return s+Number(l.percentage);},0)||1;
+  var stripe=document.getElementById('lang-stripe-mgr');
+  if(stripe)stripe.innerHTML=langs.map(function(l){return '<div style="width:'+(Number(l.percentage)/total*100).toFixed(1)+'%;background:'+l.color+';height:10px;"></div>';}).join('');
+  var el=document.getElementById('lang-stat-list');
+  if(!el)return;
+  el.innerHTML=langs.map(function(l){
+    return '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;border:1px solid var(--border-color);background:rgba(0,0,0,.02);">'
+      +'<span style="width:12px;height:12px;border-radius:3px;background:'+l.color+';display:inline-block;"></span>'
+      +'<div style="flex:1;font-size:13px;font-weight:700;">'+l.name+'</div>'
+      +'<div style="font-family:monospace;font-size:13px;font-weight:700;color:'+l.color+';">'+l.percentage+'%</div>'
+      +'<button data-lid="'+l.id+'" onclick="ovEditLang(this)" style="padding:4px 10px;border-radius:7px;font-size:11px;background:#ede9fe;color:#7c3aed;border:none;cursor:pointer;">编辑</button>'
+      +'<button onclick="delLangStat('+l.id+')" style="padding:4px 10px;border-radius:7px;font-size:11px;background:#fee2e2;color:#dc2626;border:none;cursor:pointer;">删除</button>'
+      +'</div>';
+  }).join('');
+  window._langStatsData=langs;
+}
+function ovModal(title,fields,saveFn){
+  var old=document.getElementById('ov-modal-wrap');if(old)old.remove();
+  var isDark=document.documentElement.getAttribute('data-theme')==='dark',bg=isDark?'#1e1e2e':'#fff';
+  var fhtml=fields.map(function(f){
+    var lbl='<label style="font-size:11px;opacity:.6;display:block;margin-bottom:4px;">'+f.label+'</label>';
+    if(f.type==='textarea')return lbl+'<textarea id="'+f.id+'" rows="5" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;resize:vertical;">'+(f.value||'')+'</textarea>';
+    if(f.type==='color')return lbl+'<div style="display:flex;align-items:center;gap:8px;"><input type="color" id="'+f.id+'" value="'+(f.value||'#f97316')+'" style="width:44px;height:34px;border-radius:6px;border:1.5px solid #ddd;cursor:pointer;"></div>';
+    if(f.type==='number')return lbl+'<input type="number" id="'+f.id+'" value="'+(f.value||0)+'" step="0.1" min="0" max="100" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;">';
+    return lbl+'<input id="'+f.id+'" value="'+(f.value||'')+'" style="width:100%;border:1.5px solid #ddd;border-radius:8px;padding:9px 12px;font-size:13px;">';
+  }).join('<div style="height:8px"></div>');
+  var html='<div id="ov-modal-wrap" onclick="if(event.target===this)this.remove()" style="position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(4px);z-index:9999;display:flex;align-items:center;justify-content:center;">'
+    +'<div style="background:'+bg+';border-radius:18px;padding:26px;width:90%;max-width:440px;box-shadow:0 24px 64px rgba(0,0,0,.25);">'
+    +'<h3 style="font-size:15px;font-weight:800;margin:0 0 16px;">'+title+'</h3>'
+    +'<div style="display:flex;flex-direction:column;gap:2px;">'+fhtml+'</div>'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">'
+    +'<button onclick="ovCloseModal()" style="padding:8px 16px;border-radius:8px;border:1.5px solid #ddd;background:transparent;cursor:pointer;font-size:13px;">取消</button>'
+    +'<button onclick="'+saveFn+'" style="padding:8px 16px;border-radius:8px;background:#3b82f6;color:#fff;border:none;cursor:pointer;font-size:13px;font-weight:700;">保存</button>'
+    +'</div></div></div>';
+  document.body.insertAdjacentHTML('beforeend',html);
+}
+function ovCloseModal(){var el=document.getElementById('ov-modal-wrap');if(el)el.remove();}
+function openOvBgModal(){
+  axios.get('/api/home/pages?key=overview_bg').then(function(r){
+    var item=r.data&&r.data[0]?r.data[0]:null;
+    window._ovBgId=item?item.id:'';
+    ovModal('项目背景编辑',[{type:'textarea',id:'ovbg-ct',label:'背景文字',value:item?(item.content||''):''}],'saveOvBg()');
+  }).catch(function(){window._ovBgId='';ovModal('项目背景编辑',[{type:'textarea',id:'ovbg-ct',label:'背景文字',value:''}],'saveOvBg()');});
+}
+async function saveOvBg(){
+  var fd=new FormData();fd.append('key','overview_bg');fd.append('title','项目背景');fd.append('content',document.getElementById('ovbg-ct').value.trim());fd.append('color','#34d399');fd.append('icon','');fd.append('sort_order',0);
+  try{
+    if(window._ovBgId){
+      await axios.put('/api/home/pages/'+window._ovBgId,fd);
+    }else{
+      // 再查一次，防止并发重复创建
+      var chk=await axios.get('/api/home/pages?key=overview_bg');
+      if(chk.data&&chk.data.length){
+        window._ovBgId=chk.data[0].id;
+        await axios.put('/api/home/pages/'+window._ovBgId,fd);
+      }else{
+        await axios.post('/api/home/pages',fd);
+        // 保存成功后刷新id，下次直接PUT
+        var res2=await axios.get('/api/home/pages?key=overview_bg');
+        if(res2.data&&res2.data.length)window._ovBgId=res2.data[0].id;
+      }
+    }
+    ovCloseModal();loadMgrOverview();
+  }catch(e){alert('保存失败: '+(e.response&&e.response.data?JSON.stringify(e.response.data):e.message));}
+}
+function openTechTagModal(tag){
+  window._ttData=tag||null;
+  ovModal((tag?'编辑':'新增')+'技术标签',[
+    {type:'text',id:'tt-name',label:'标签名称',value:tag?tag.name:''},
+    {type:'textarea',id:'tt-desc',label:'描述',value:tag?(tag.description||''):''},
+    {type:'color',id:'tt-color',label:'颜色',value:tag?(tag.color||'#90CAF9'):'#90CAF9'}
+  ],'saveTechTag()');
+}
+function ovEditTag(btn){
+  var id=parseInt(btn.dataset.tid);
+  var tag=(window._techTagsData||[]).find(function(t){return t.id===id;});
+  if(tag)openTechTagModal(tag);
+}
+async function saveTechTag(){
+  var fd=new FormData();
+  fd.append('name',document.getElementById('tt-name').value.trim());
+  fd.append('description',document.getElementById('tt-desc').value.trim());
+  fd.append('color',document.getElementById('tt-color').value);
+  fd.append('sort_order',0);
+  try{
+    var d=window._ttData;
+    if(d&&d.id)await axios.put('/api/home/tech_tags/'+d.id,fd);
+    else await axios.post('/api/home/tech_tags',fd);
+    ovCloseModal();loadMgrOverview();
+  }catch(e){alert('保存失败');}
+}
+async function delTechTag(id){
+  if(!confirm('确认删除此标签？'))return;
+  try{await axios.delete('/api/home/tech_tags/'+id);loadMgrOverview();}catch(e){alert('删除失败');}
+}
+function openLangModal(lang){
+  window._langData=lang||null;
+  ovModal((lang?'编辑':'新增')+'语言',[
+    {type:'text',id:'lg-name',label:'语言名称',value:lang?lang.name:''},
+    {type:'number',id:'lg-pct',label:'占比 (%)',value:lang?lang.percentage:''},
+    {type:'color',id:'lg-color',label:'颜色',value:lang?(lang.color||'#90CAF9'):'#90CAF9'}
+  ],'saveLangStat()');
+}
+function ovEditLang(btn){
+  var id=parseInt(btn.dataset.lid);
+  var lang=(window._langStatsData||[]).find(function(l){return l.id===id;});
+  if(lang)openLangModal(lang);
+}
+async function saveLangStat(){
+  var fd=new FormData();
+  fd.append('name',document.getElementById('lg-name').value.trim());
+  fd.append('percentage',document.getElementById('lg-pct').value);
+  fd.append('color',document.getElementById('lg-color').value);
+  fd.append('sort_order',0);
+  try{
+    var d=window._langData;
+    if(d&&d.id)await axios.put('/api/home/lang_stats/'+d.id,fd);
+    else await axios.post('/api/home/lang_stats',fd);
+    ovCloseModal();loadMgrOverview();
+  }catch(e){alert('保存失败');}
+}
+async function delLangStat(id){
+  if(!confirm('确认删除？'))return;
+  try{await axios.delete('/api/home/lang_stats/'+id);loadMgrOverview();}catch(e){alert('删除失败');}
+}
+
+// ===== SHARED MAPS =====
+var MON_SVC_MAP={'compute_engine':'弹性计算','gke':'容器引擎','cloud_loadbalancer':'负载均衡','bigquery':'BigQuery','genai_api':'GenAI API','pubsub':'Pub/Sub','cloud_storage':'对象存储','vertex_ai':'Vertex AI','cloud_functions':'Cloud Functions','cloud_run':'Cloud Run','cloud_sql':'Cloud SQL','kubernetes_engine':'K8s Engine','networking':'网络传输'};
+var MON_RGN_MAP={'us-central1':'美国中部','us-east1':'美国东部','europe-west1':'欧洲西部','europe-north1':'欧洲北部','asia-east1':'亚太东部','asia-northeast1':'亚太东北','asia-south1':'亚太南部','me-central1':'中东中部','australia-southeast1':'澳洲东南','southamerica-east1':'南美东部'};
+var MON_PRJ_MAP={'proj-retail':'零售分析','proj-hr':'人力资源','proj-support':'客户支持','proj-analytics':'数据分析','proj-sales':'销售运营','proj-mlresearch':'AI研究','proj-app':'客户App','proj-finance':'财务风控','proj-infra':'云基础架构','proj-marketing':'数字营销'};
+function monTS(k){return MON_SVC_MAP[k]||k;}
+function monTR(k){return MON_RGN_MAP[k]||k;}
+function monTP(k){return MON_PRJ_MAP[k]||k;}
+var _monCharts={},_monCache=null,_monPeriod=2024;
+function monSetPeriod(n){
+  _monPeriod=n;
+  var active='text-xs px-3 py-1 rounded-full border border-blue-300 bg-blue-50 text-blue-600 font-bold';
+  var inactive='text-xs px-3 py-1 rounded-full border border-[var(--border-color)] opacity-50';
+  document.getElementById('mon-btn-6m').className=n===2024?active:inactive;
+  document.getElementById('mon-btn-12m').className=n===2025?active:inactive;
+  monRenderTrend();
+}
+async function loadMonitor(){
+  await Promise.all([monLoadKPI(),monLoadAnomalies()]);
+  monRenderSvcBar();
+}
+async function monLoadKPI(){
+  try{
+    var res=await axios.get('/api/analysis/heatmap');
+    _monCache=res.data;
+    var months=_monCache.months||[], month_totals=_monCache.month_totals||[], data=_monCache.data;
+    var total=month_totals.reduce(function(s,v){return s+v;},0);
+    // 取数据中最新的月份
+    var lastMonth=months.length?months[months.length-1]:'';
+    var monthly=month_totals.length?month_totals[month_totals.length-1]:0;
+    var nonZero=data.filter(function(d){return d[2]>0;}).length||1;
+    var avgIntensity=data.reduce(function(s,d){return s+(d[2]||0);},0)/nonZero;
+    document.getElementById('mon-kpi-total').textContent=total.toFixed(1);
+    document.getElementById('mon-kpi-monthly').textContent=monthly.toFixed(1);
+    document.getElementById('mon-kpi-efficiency').textContent=avgIntensity.toFixed(4);
+    // 动态标签：显示实际年月
+    var labelEl=document.getElementById('mon-kpi-monthly-label');
+    var descEl=document.getElementById('mon-kpi-monthly-desc');
+    if(labelEl) labelEl.textContent=lastMonth||'--';
+    if(descEl) descEl.textContent=(lastMonth||'当月')+'排放量 (kg)';
+    monRenderTrend();monRenderPie();monRenderHeatmap();
+  }catch(e){console.error(e);}
+}
+function monRenderTrend(){
+  if(!_monCache)return;
+  var months=_monCache.months, month_totals=_monCache.month_totals||[];
+  // 按年份过滤（_monPeriod 为 2024 或 2025）
+  var yearStr=String(_monPeriod);
+  var filtered=months.reduce(function(acc,m,i){
+    if(m.startsWith(yearStr)){acc.labels.push(m);acc.vals.push(+(month_totals[i]||0).toFixed(1));}
+    return acc;
+  },{labels:[],vals:[]});
+  var el=document.getElementById('mon-chart-trend');if(!el)return;
+  if(!_monCharts.trend)_monCharts.trend=echarts.init(el);
+  _monCharts.trend.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis'},grid:{top:20,bottom:30,left:55,right:20},xAxis:{type:'category',data:filtered.labels,axisLabel:{color:'#666',fontSize:11}},yAxis:{type:'value',name:'kg',splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}}},series:[{type:'line',data:filtered.vals,smooth:true,lineStyle:{color:'#0ea5e9',width:3},areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:'rgba(14,165,233,0.25)'},{offset:1,color:'rgba(14,165,233,0)'}]}}}]});
+}
+function monRenderPie(){
+  if(!_monCache)return;
+  var regions=_monCache.regions,region_totals=_monCache.region_totals||[];
+  // 直接使用原始 kg 区域汇总
+  var d=regions.map(function(r,ri){return{name:monTR(r),value:region_totals[ri]||0};}).filter(function(x){return x.value>0;});
+  var el=document.getElementById('mon-chart-pie');if(!el)return;
+  if(!_monCharts.pie)_monCharts.pie=echarts.init(el);
+  _monCharts.pie.setOption({backgroundColor:'transparent',tooltip:{trigger:'item',formatter:'{b}<br/>{c} kg ({d}%)'},legend:{orient:'vertical',right:0,top:'center',textStyle:{color:'#666',fontSize:10}},series:[{type:'pie',radius:['40%','70%'],center:['38%','50%'],label:{show:false},data:d,itemStyle:{borderRadius:4,borderColor:'#fff',borderWidth:2}}]});
+}
+function monRenderHeatmap(){
+  if(!_monCache)return;
+  var months=_monCache.months,regions=_monCache.regions,data=_monCache.data;
+  var el=document.getElementById('mon-chart-heatmap');if(!el)return;
+  if(!_monCharts.heatmap)_monCharts.heatmap=echarts.init(el);
+  _monCharts.heatmap.setOption({backgroundColor:'transparent',tooltip:{position:'top'},grid:{height:'65%',top:'12%',left:'18%',right:'5%'},xAxis:{type:'category',data:months,splitArea:{show:true},axisLabel:{color:'#666',fontSize:10,rotate:30}},yAxis:{type:'category',data:regions.map(monTR),splitArea:{show:true},axisLabel:{color:'#666',fontSize:10}},visualMap:{min:0,max:0.5,orient:'horizontal',left:'center',bottom:0,inRange:{color:['#e5e7eb','#93c5fd','#ef4444']},textStyle:{color:'#666'}},series:[{type:'heatmap',data:data}]});
+}
+var _monSvcData=[];
+var _monSvcMode='freq';
+function monSvcTab(btn,mode){
+  _monSvcMode=mode;
+  document.querySelectorAll('#mon-svc-tabs button').forEach(function(b){
+    b.className='px-2 py-1 text-xs rounded '+(b.dataset.m===mode?'bg-purple-500 text-white':'bg-gray-100 text-gray-600');
+  });
+  monRenderSvcRose();
+}
+function monRenderSvcRose(){
+  var el=document.getElementById('mon-chart-svc');if(!el||!_monSvcData.length)return;
+  if(!_monCharts.svc){_monCharts.svc=echarts.init(el);}
+  var mode=_monSvcMode;
+  var rows=_monSvcData.slice().sort(function(a,b){return b[mode]-a[mode];});
+  var COLORS=['#a78bfa','#818cf8','#60a5fa','#34d399','#fbbf24','#f97316','#f43f5e','#e879f9','#38bdf8','#4ade80','#fb923c','#c084fc','#2dd4bf'];
+  var pieData=rows.map(function(r,i){
+    return{name:monTS(r.service),value:r[mode],_raw:r,itemStyle:{color:COLORS[i%COLORS.length]}};
+  });
+  _monCharts.svc.setOption({
+    backgroundColor:'transparent',
+    tooltip:{
+      trigger:'item',
+      backgroundColor:'rgba(255,255,255,0.95)',
+      borderColor:'#ccc',
+      textStyle:{color:'#333'},
+      formatter:function(p){
+        var r=p.data._raw;
+        return '<b>'+p.name+'</b><br/>'
+          +'总排放：<b>'+r.total_kg.toLocaleString()+'</b> kg<br/>'
+          +'碳强度：<b>'+r.intensity.toFixed(4)+'</b> kg/unit<br/>'
+          +'记录数：<b>'+r.freq+'</b> 次<br/>'
+          +'占比：<b>'+p.percent.toFixed(1)+'%</b>';
+      }
+    },
+    legend:{
+      type:'scroll',
+      orient:'horizontal',
+      bottom:0,
+      left:'center',
+      itemWidth:10,itemHeight:10,
+      textStyle:{color:'#666',fontSize:10},
+      pageTextStyle:{color:'#666'}
+    },
+    series:[{
+      type:'pie',
+      radius:['15%','75%'],
+      center:['50%','46%'],
+      roseType:'radius',
+      itemStyle:{borderRadius:5,borderColor:'rgba(255,255,255,0.6)',borderWidth:1.5},
+      label:{show:false},
+      labelLine:{show:false},
+      emphasis:{
+        scale:true,scaleSize:8,
+        itemStyle:{shadowBlur:14,shadowColor:'rgba(0,0,0,0.25)'},
+        label:{show:true,position:'inside',fontSize:12,fontWeight:'bold',color:'#fff',formatter:function(p){return p.percent.toFixed(0)+'%';}}
+      },
+      data:pieData
+    }]
+  },true);
+}
+async function monRenderSvcBar(){
+  try{
+    var r=await axios.get('/api/analysis/svc_rose');
+    _monSvcData=r.data||[];
+    monRenderSvcRose();
+  }catch(e){console.error(e);}
+}
+async function monLoadAnomalies(){
+  try{
+    // Z-score 区域异常指数图
+    var zsRes=await axios.get('/api/analysis/anomaly_zscore');
+    var zsData=zsRes.data||[];
+    var mapEl=document.getElementById('mon-chart-anomaly-map');
+    if(mapEl&&zsData.length){
+      if(_monCharts.anomalyMap){_monCharts.anomalyMap.dispose();}
+      _monCharts.anomalyMap=echarts.init(mapEl);
+      var zNames=zsData.map(function(d){return monTR(d.region)||d.region;});
+      var zVals=zsData.map(function(d){return d.zscore;});
+      var zMax=Math.max.apply(null,zVals.map(Math.abs))||1;
+      _monCharts.anomalyMap.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis',axisPointer:{type:'shadow'},backgroundColor:'rgba(255,255,255,0.95)',borderColor:'#ccc',textStyle:{color:'#333'},formatter:function(p){var d=zsData[zsData.length-1-p[0].dataIndex];return'<b>'+(monTR(d.region)||d.region)+'</b><br/>Z-score：<b style="color:'+(d.zscore>0?'#ef4444':'#3b82f6')+'">'+d.zscore.toFixed(3)+'</b><br/>均值排放：'+d.avg_emission+' kg<br/>记录数：'+d.count;}},grid:{top:8,bottom:8,left:8,right:80,containLabel:true},xAxis:{type:'value',min:-zMax*1.2,max:zMax*1.2,axisLabel:{color:'#666',fontSize:10,formatter:function(v){return v.toFixed(1);}},splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}},axisLine:{show:false}},yAxis:{type:'category',data:zNames.slice().reverse(),axisLabel:{color:'#666',fontSize:10},axisLine:{lineStyle:{color:'#ddd'}}},visualMap:{show:false,min:-zMax,max:zMax,inRange:{color:['#3b82f6','#93c5fd','#e5e7eb','#fca5a5','#ef4444']}},series:[{type:'bar',data:zVals.slice().reverse(),barMaxWidth:18,itemStyle:{borderRadius:3,color:function(p){var v=p.value;var t=(v+zMax)/(2*zMax);var stops=[[0,'#3b82f6'],[0.35,'#93c5fd'],[0.5,'#d1d5db'],[0.65,'#fca5a5'],[1,'#ef4444']];for(var i=1;i<stops.length;i++){if(t<=stops[i][0]){var lo=stops[i-1],hi=stops[i];var r=(t-lo[0])/(hi[0]-lo[0]);return echarts.color.lerp(r,[lo[1],hi[1]]);}}return'#ef4444';}},label:{show:true,position:'right',formatter:function(p){return p.value.toFixed(2);},fontSize:10,color:'#666'}},{type:'line',data:zVals.slice().reverse().map(function(){return 0;}),lineStyle:{color:'#9ca3af',type:'dashed',width:1},symbol:'none',silent:true}]});
+    }
+  }catch(e){console.error('zscore map',e);}
+  try{
+    var res=await axios.get('/api/analysis/anomalies'),items=res.data;
+    document.getElementById('mon-kpi-anomaly').textContent=items.length;
+    document.getElementById('mon-anomaly-count').textContent=items.length+' 条';
+    var scoreMax=items.length?Math.max.apply(null,items.map(function(i){return parseFloat(i.score)||0;})):1;
+    // 实时预警气泡图（世界地图底图）
+    var REGION_GEO={'us-central1':[-101,39],'us-east1':[-81,33],'europe-west1':[3,51],'europe-north1':[25,60],'asia-east1':[121,25],'asia-northeast1':[139,36],'asia-south1':[73,19],'me-central1':[48,24],'australia-southeast1':[151,-34],'southamerica-east1':[-43,-23]};
+    var regionAgg={};
+    items.forEach(function(item){var r=item.region||'unknown';if(!regionAgg[r])regionAgg[r]={count:0,maxScore:0};regionAgg[r].count++;regionAgg[r].maxScore=Math.max(regionAgg[r].maxScore,parseFloat(item.score)||0);});
+    var bubbleData=Object.entries(regionAgg).map(function(entry){var r=entry[0],d=entry[1];var coord=REGION_GEO[r]||[0,0];return{value:[coord[0],coord[1],d.count,d.maxScore],name:monTR(r)||r,regionKey:r};});
+    var bubbleEl=document.getElementById('mon-chart-anomaly-bubble');
+    if(bubbleEl){
+      if(!_monCharts.anomalyBubble){_monCharts.anomalyBubble=echarts.init(bubbleEl);}
+      var doRender=function(){
+        _monCharts.anomalyBubble.setOption({backgroundColor:'#0f172a',geo:{map:'world',roam:true,zoom:1.2,center:[20,20],itemStyle:{areaColor:'#1e293b',borderColor:'#334155',borderWidth:0.5},emphasis:{itemStyle:{areaColor:'#334155'},label:{show:false}},silent:true},tooltip:{trigger:'item',backgroundColor:'rgba(15,23,42,0.92)',borderColor:'#ef4444',textStyle:{color:'#f1f5f9'},formatter:function(p){if(!p.value)return'';return'<b style="color:#fca5a5">'+p.data.name+'</b><br/>异常事件：<b style="color:#ef4444">'+p.value[2]+'</b> 条<br/>最高异常分：<b>'+p.value[3].toFixed(1)+'</b>';}},visualMap:{show:true,min:0,max:scoreMax,dimension:3,orient:'horizontal',left:'center',bottom:4,inRange:{color:['#fbbf24','#f97316','#ef4444']},textStyle:{color:'#94a3b8'},itemWidth:12,itemHeight:80,text:['高','低']},series:[{type:'effectScatter',coordinateSystem:'geo',data:bubbleData,symbolSize:function(d){return Math.max(12,Math.min(44,d[2]*8+10));},rippleEffect:{brushType:'stroke',scale:3,period:3},itemStyle:{opacity:0.85,borderWidth:1.5,borderColor:'rgba(255,255,255,0.4)'},label:{show:true,position:'right',formatter:function(p){return p.data.name;},color:'#cbd5e1',fontSize:10}}]});
+      };
+      if(echarts.getMap('world')){doRender();}
+      else{
+        axios.get('/static/avatars/world.json').then(function(r){
+          echarts.registerMap('world',r.data);doRender();
+        }).catch(function(){
+          // CDN 失败时降级为坐标系气泡
+          _monCharts.anomalyBubble.setOption({backgroundColor:'transparent',tooltip:{trigger:'item',backgroundColor:'rgba(255,255,255,0.9)',borderColor:'#fca5a5',textStyle:{color:'#333'},formatter:function(p){return'<b>'+p.data.name+'</b><br/>异常数：'+p.value[2]+'条<br/>最高分：'+p.value[3];}},grid:{top:8,bottom:20,left:8,right:8},xAxis:{type:'value',min:-180,max:180,splitLine:{show:false},axisLine:{show:false},axisLabel:{show:false}},yAxis:{type:'value',min:-70,max:75,splitLine:{show:false},axisLine:{show:false},axisLabel:{show:false}},visualMap:{show:false,min:0,max:scoreMax,dimension:3,inRange:{color:['#fbbf24','#f97316','#ef4444']}},series:[{type:'effectScatter',data:bubbleData,symbolSize:function(d){return Math.max(14,Math.min(46,d[2]*7+12));},rippleEffect:{brushType:'stroke',scale:3.5},itemStyle:{opacity:0.9},label:{show:true,position:'right',formatter:function(p){return p.data.name;},color:'#666',fontSize:10}}]});
+        });
+      }
+    }
+    // 明细表
+    document.getElementById('mon-anomaly-table').innerHTML=items.length?items.map(function(item){
+      var score=parseFloat(item.score)||0;
+      var sev=score>=scoreMax*0.8?'bg-red-100 text-red-700 border-red-200':score>=scoreMax*0.5?'bg-yellow-100 text-yellow-700 border-yellow-200':'bg-orange-100 text-orange-700 border-orange-200';
+      var lbl=score>=scoreMax*0.8?'严重':score>=scoreMax*0.5?'警告':'关注';
+      return '<tr><td class="px-4 py-3 font-mono text-xs opacity-50">'+item.usage_date+'</td><td class="px-4 py-3 font-bold text-sm">'+monTP(item.project_id)+'</td><td class="px-4 py-3 text-xs"><span class="bg-blue-50 text-blue-600 border border-blue-200 px-2 py-0.5 rounded">'+monTS(item.service)+'</span></td><td class="px-4 py-3 text-xs opacity-50">'+monTR(item.region||'')+'</td><td class="px-4 py-3 text-right font-mono text-red-500 font-bold">'+parseFloat(item.carbon_emissions_kg).toFixed(2)+'</td><td class="px-4 py-3 text-right font-bold text-red-400">'+score+'</td><td class="px-4 py-3 text-center"><span class="text-xs px-2 py-0.5 rounded border font-bold '+sev+'">'+lbl+'</span></td></tr>';
+    }).join(''):'<tr><td colspan="7" class="p-8 text-center opacity-40">无预警事件</td></tr>';
+  }catch(e){console.error(e);}
+}
+async function evoRenderClusters(){
+  try{
+    var res=await axios.get('/api/analysis/clusters');
+    var data=res.data||{};
+    var detail=data.detail||{};
+    var SVC_MAP={'compute_engine':'弹性计算','gke':'容器引擎','cloud_loadbalancer':'负载均衡','bigquery':'BigQuery','genai_api':'GenAI','pubsub':'Pub/Sub','cloud_storage':'对象存储','vertex_ai':'Vertex AI','cloud_functions':'云函数','cloud_run':'Cloud Run','cloud_sql':'Cloud SQL','kubernetes_engine':'K8s','networking':'网络'};
+    var RGN_MAP={'us-central1':'美中','us-east1':'美东','europe-west1':'欧西','europe-north1':'欧北','asia-east1':'亚东','asia-northeast1':'亚东北','asia-south1':'亚南','me-central1':'中东','australia-southeast1':'澳洲','southamerica-east1':'南美'};
+    var CFG=[
+      {key:'Eco (Low)',   slug:'eco',      color:'#22c55e', colors:['#bbf7d0','#86efac','#4ade80','#22c55e','#16a34a']},
+      {key:'Balanced (Mid)', slug:'balanced', color:'#38bdf8', colors:['#bae6fd','#7dd3fc','#38bdf8','#0ea5e9','#0284c7']},
+      {key:'Heavy (High)', slug:'heavy',   color:'#f87171', colors:['#fecaca','#fca5a5','#f87171','#ef4444','#dc2626']}
+    ];
+    CFG.forEach(function(cfg){
+      var d=detail[cfg.key];
+      if(!d)return;
+      var nEl=document.getElementById('evo-cluster-'+cfg.slug+'-n');
+      if(nEl)nEl.textContent='('+d.projects.length+' 个项目)';
+
+      // 1. 服务组合 — 玫瑰饼图
+      var svcEl=document.getElementById('evo-chart-cluster-'+cfg.slug+'-svc');
+      if(svcEl){
+        if(_evoCharts['c_'+cfg.slug+'_svc']){_evoCharts['c_'+cfg.slug+'_svc'].dispose();}
+        _evoCharts['c_'+cfg.slug+'_svc']=echarts.init(svcEl);
+        var svcData=(d.svc||[]).slice(0,6).map(function(s,i){
+          return{name:SVC_MAP[s.name]||s.name,value:s.value,itemStyle:{color:cfg.colors[i%cfg.colors.length]}};
+        });
+        _evoCharts['c_'+cfg.slug+'_svc'].setOption({backgroundColor:'transparent',
+          tooltip:{trigger:'item',formatter:function(p){return p.name+'<br/>'+p.value.toFixed(0)+' kg ('+p.percent.toFixed(1)+'%)';}},
+          series:[{type:'pie',radius:['28%','72%'],center:['50%','50%'],roseType:'radius',
+            itemStyle:{borderRadius:3,borderColor:'rgba(255,255,255,0.4)',borderWidth:1},
+            label:{show:false},labelLine:{show:false},
+            emphasis:{scale:true,scaleSize:5,label:{show:true,fontSize:10,formatter:function(p){return p.name;}}},
+            data:svcData}]});
+      }
+
+      // 2. 区域分布 — 水平条形图
+      var rgnEl=document.getElementById('evo-chart-cluster-'+cfg.slug+'-rgn');
+      if(rgnEl){
+        if(_evoCharts['c_'+cfg.slug+'_rgn']){_evoCharts['c_'+cfg.slug+'_rgn'].dispose();}
+        _evoCharts['c_'+cfg.slug+'_rgn']=echarts.init(rgnEl);
+        var rgnRows=(d.region||[]).slice(0,5);
+        var rgnNames=rgnRows.map(function(r){return RGN_MAP[r.region]||r.region;});
+        var rgnVals=rgnRows.map(function(r){return r.value;});
+        _evoCharts['c_'+cfg.slug+'_rgn'].setOption({backgroundColor:'transparent',
+          tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:function(p){return p[0].name+'<br/>'+p[0].value.toFixed(0)+' kg';}},
+          grid:{top:4,bottom:4,left:4,right:8,containLabel:true},
+          xAxis:{type:'value',show:false},
+          yAxis:{type:'category',data:rgnNames.reverse(),axisLabel:{color:'#888',fontSize:9},axisLine:{show:false},axisTick:{show:false}},
+          series:[{type:'bar',data:rgnVals.reverse(),barMaxWidth:10,
+            itemStyle:{borderRadius:[0,3,3,0],color:{type:'linear',x:0,y:0,x2:1,y2:0,colorStops:[{offset:0,color:cfg.color+'55'},{offset:1,color:cfg.color}]}},
+            label:{show:true,position:'right',fontSize:9,color:'#888',formatter:function(p){return p.value.toFixed(0);}}}]});
+      }
+
+      // 3. 季节偏好 — 面积折线图
+      var seasonEl=document.getElementById('evo-chart-cluster-'+cfg.slug+'-season');
+      if(seasonEl){
+        if(_evoCharts['c_'+cfg.slug+'_season']){_evoCharts['c_'+cfg.slug+'_season'].dispose();}
+        _evoCharts['c_'+cfg.slug+'_season']=echarts.init(seasonEl);
+        _evoCharts['c_'+cfg.slug+'_season'].setOption({backgroundColor:'transparent',
+          tooltip:{trigger:'axis',formatter:function(p){return 'Q'+p[0].name+'：'+p[0].value.toFixed(0)+' kg';}},
+          grid:{top:4,bottom:16,left:4,right:4,containLabel:true},
+          xAxis:{type:'category',data:['Q1','Q2','Q3','Q4'],axisLabel:{color:'#888',fontSize:9},axisLine:{lineStyle:{color:'#ddd'}},axisTick:{show:false}},
+          yAxis:{type:'value',show:false},
+          series:[{type:'line',data:d.season||[0,0,0,0],smooth:true,
+            symbol:'circle',symbolSize:5,
+            lineStyle:{color:cfg.color,width:2},
+            itemStyle:{color:cfg.color},
+            areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:cfg.color+'66'},{offset:1,color:cfg.color+'08'}]}}}]});
+      }
+    });
+  }catch(e){console.error('evoRenderClusters',e);}
+}
+
+// ===== EVOLUTION =====
+var _evoCharts={};
+var _migData=null;
+var _migSvcFilter='all';
+var EVO_SVC_MAP={'compute_engine':'弹性计算','gke':'容器引擎','cloud_loadbalancer':'负载均衡','bigquery':'BigQuery','genai_api':'GenAI','pubsub':'Pub/Sub','cloud_storage':'对象存储','vertex_ai':'Vertex AI','cloud_functions':'云函数','cloud_run':'Cloud Run','cloud_sql':'Cloud SQL','kubernetes_engine':'K8s','networking':'网络'};
+var EVO_RGN_MAP={'us-central1':'美国中部','us-east1':'美国东部','europe-west1':'欧洲西部','europe-north1':'欧洲北部','asia-east1':'亚太东部','asia-northeast1':'亚太东北','asia-south1':'亚太南部','me-central1':'中东','australia-southeast1':'澳洲东南','southamerica-east1':'南美东部'};
+var EVO_SVC_COLORS=['#3b82f6','#f59e0b','#8b5cf6','#ec4899','#14b8a6','#f97316','#06b6d4','#84cc16','#a855f7','#ef4444','#64748b','#10b981','#e11d48'];
+function evoMigRender(svcFilter){
+  _migSvcFilter=svcFilter||'all';
+  document.querySelectorAll('#evo-svc-tabs button').forEach(function(b){
+    b.className='px-2 py-0.5 text-xs rounded transition '+(b.dataset.svc===_migSvcFilter?'bg-orange-500 text-white':'bg-gray-100 text-gray-600 hover:bg-gray-200');
+  });
+  if(!_migData)return;
+  var tl=_migData.timeline,svcs=_migData.services,regions=_migData.regions,raw=_migData.data;
+  var activeSvcs=svcFilter==='all'?svcs:[svcFilter];
+  var colorMap={};svcs.forEach(function(s,i){colorMap[s]=EVO_SVC_COLORS[i%EVO_SVC_COLORS.length];});
+  // 每个时间帧：每个服务一条 series，数据为各区域的排放值
+  var tlOptions=tl.map(function(m){
+    return{series:activeSvcs.map(function(svc){
+      return{data:regions.map(function(r){return(raw[m]&&raw[m][svc]&&raw[m][svc][r])||0;})};
+    })};
+  });
+  var el=document.getElementById('evo-chart-migration');if(!el)return;
+  if(!_evoCharts.mig){_evoCharts.mig=echarts.init(el);}
+  _evoCharts.mig.setOption({
+    baseOption:{
+      timeline:{axisType:'category',autoPlay:true,playInterval:1200,data:tl,
+        left:0,right:0,bottom:0,label:{color:'#666',fontSize:10},
+        lineStyle:{color:'#e5e7eb'},controlStyle:{color:'#f97316',borderColor:'#f97316'}},
+      backgroundColor:'transparent',
+      legend:{data:activeSvcs.map(function(s){return{name:EVO_SVC_MAP[s]||s,itemStyle:{color:colorMap[s]}};}),
+        top:0,type:'scroll',textStyle:{color:'#666',fontSize:10},itemWidth:10,itemHeight:10},
+      grid:{top:50,bottom:80,left:10,right:10,containLabel:true},
+      tooltip:{trigger:'axis',axisPointer:{type:'shadow'},backgroundColor:'rgba(255,255,255,0.95)',
+        borderColor:'#ddd',textStyle:{color:'#333',fontSize:11},
+        formatter:function(params){
+          var lines=params.filter(function(p){return p.value>0;})
+            .sort(function(a,b){return b.value-a.value;})
+            .map(function(p){return'<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+p.color+';margin-right:4px;"></span>'+p.seriesName+': <b>'+p.value.toFixed(1)+'</b> kg';});
+          return'<b>'+params[0].axisValue+'</b><br/>'+lines.join('<br/>');
+        }},
+      xAxis:{type:'category',data:regions.map(function(r){return EVO_RGN_MAP[r]||r;}),
+        axisLabel:{rotate:25,fontSize:10,color:'#666'},axisLine:{lineStyle:{color:'#ddd'}}},
+      yAxis:{type:'value',name:'碳排放 (kg)',nameTextStyle:{color:'#666',fontSize:10},
+        splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}},axisLine:{lineStyle:{color:'#ddd'}}},
+      series:activeSvcs.map(function(svc){
+        return{name:EVO_SVC_MAP[svc]||svc,type:'bar',stack:'total',
+          itemStyle:{color:colorMap[svc]},barMaxWidth:40,
+          emphasis:{focus:'series'},animationDurationUpdate:800,animationEasingUpdate:'cubicInOut'};
+      })
+    },
+    options:tlOptions
+  });
+}
+async function loadEvolution(){
+  evoRenderClusters();
+  try{
+    var mRes=await axios.get('/api/evolution/service_migration');
+    _migData=mRes.data;
+    var tabs=document.getElementById('evo-svc-tabs');
+    if(tabs&&_migData.services){
+      var allSvcs=['all'].concat(_migData.services);
+      tabs.innerHTML=allSvcs.map(function(s,i){
+        return'<button onclick="evoMigRender(\''+s+'\')" data-svc="'+s+'" class="px-2 py-0.5 text-xs rounded transition '+(i===0?'bg-orange-500 text-white':'bg-gray-100 text-gray-600 hover:bg-gray-200')+'">'+(s==='all'?'全部服务':(EVO_SVC_MAP[s]||s))+'</button>';
+      }).join('');
+    }
+    evoMigRender('all');
+  }catch(e){console.error('loadEvolution migration',e);}
+  try{
+    var res=await axios.get('/api/depth/efficiency');
+    var el=document.getElementById('evo-chart-eff');if(!el)return;
+    if(_evoCharts.eff){_evoCharts.eff.dispose();}
+    _evoCharts.eff=echarts.init(el);
+    var rows=res.data.data||[];
+    var SVC_COLORS={'compute_engine':'#3b82f6','gke':'#8b5cf6','cloud_loadbalancer':'#06b6d4','bigquery':'#f59e0b','genai_api':'#ec4899','pubsub':'#14b8a6','cloud_storage':'#f97316','vertex_ai':'#a855f7','cloud_functions':'#22c55e','cloud_run':'#0ea5e9','cloud_sql':'#ef4444','kubernetes_engine':'#6366f1','networking':'#84cc16'};
+    var SVC_MAP={'compute_engine':'弹性计算','gke':'容器引擎','cloud_loadbalancer':'负载均衡','bigquery':'BigQuery','genai_api':'GenAI API','pubsub':'Pub/Sub','cloud_storage':'对象存储','vertex_ai':'Vertex AI','cloud_functions':'云函数','cloud_run':'Cloud Run','cloud_sql':'Cloud SQL','kubernetes_engine':'K8s引擎','networking':'网络传输'};
+    // 三轴：资源用量 / 碳强度 / 平均成本
+    var series=rows.map(function(r){
+      var c=SVC_COLORS[r.service]||'#94a3b8';
+      var name=SVC_MAP[r.service]||r.service;
+      return{
+        type:'scatter',
+        name:name,
+        data:[[r.avg_usage, r.intensity, r.avg_cost, r.cnt, r.avg_emission, r.service]],
+        symbolSize:Math.max(10,Math.min(40,Math.sqrt(r.cnt)*3)),
+        itemStyle:{color:c,opacity:0.85,borderColor:'rgba(255,255,255,0.6)',borderWidth:1.5},
+        emphasis:{itemStyle:{opacity:1,borderWidth:2.5}}
+      };
+    });
+    var legendData=rows.map(function(r){return{name:SVC_MAP[r.service]||r.service,itemStyle:{color:SVC_COLORS[r.service]||'#94a3b8'}};});
+    _evoCharts.eff.setOption({
+      backgroundColor:'transparent',
+      legend:{data:legendData,type:'scroll',orient:'horizontal',bottom:0,left:'center',textStyle:{color:'#666',fontSize:10},itemWidth:10,itemHeight:10},
+      tooltip:{
+        trigger:'item',
+        backgroundColor:'rgba(255,255,255,0.95)',borderColor:'#ccc',textStyle:{color:'#333'},
+        formatter:function(p){
+          var v=p.value;
+          return '<b style="color:'+(SVC_COLORS[v[5]]||'#333')+'">'+(SVC_MAP[v[5]]||v[5])+'</b><br/>'
+            +'平均资源用量：<b>'+v[0].toFixed(2)+'</b><br/>'
+            +'碳排强度：<b>'+v[1].toFixed(6)+' kg/unit</b><br/>'
+            +'平均成本：<b>$'+v[2].toFixed(4)+'</b><br/>'
+            +'平均碳排：<b>'+v[4].toFixed(4)+' kg</b><br/>'
+            +'记录数：<b>'+v[3]+'</b>';
+        }
+      },
+      grid:{top:16,bottom:52,left:16,right:16,containLabel:true},
+      xAxis:{
+        name:'平均资源用量',nameTextStyle:{color:'#888',fontSize:11},nameLocation:'middle',nameGap:28,
+        axisLabel:{color:'#666',fontSize:10},axisLine:{lineStyle:{color:'#ddd'}},
+        splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}}
+      },
+      yAxis:{
+        name:'碳排强度(kg/unit)',nameTextStyle:{color:'#888',fontSize:11},
+        axisLabel:{color:'#666',fontSize:10},axisLine:{lineStyle:{color:'#ddd'}},
+        splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}}
+      },
+      series:series
+    });
+  }catch(e){console.error('evo eff',e);}
+  try{
+    var res2=await axios.get('/api/depth/frequency');
+    var el2=document.getElementById('evo-chart-freq');if(!el2)return;
+    if(_evoCharts.freq){_evoCharts.freq.dispose();}
+    _evoCharts.freq=echarts.init(el2);
+    var fd=res2.data||{};
+    var bins=fd.bins||[],counts=fd.counts||[],fit=fd.fit||[];
+    var maxCount=Math.max.apply(null,counts)||1;
+    _evoCharts.freq.setOption({
+      backgroundColor:'transparent',
+      tooltip:{trigger:'axis',axisPointer:{type:'shadow'},backgroundColor:'rgba(255,255,255,0.95)',borderColor:'#ccc',textStyle:{color:'#333'},
+        formatter:function(p){
+          var bar=p.find(function(x){return x.seriesName==='频次';});
+          var line=p.find(function(x){return x.seriesName==='拟合曲线';});
+          return (bar?'频次：<b>'+bar.value+'</b> 次<br/>':'')+(line?'拟合值：<b>'+line.value.toFixed(1)+'</b>':'');
+        }},
+      legend:{data:['频次','拟合曲线'],top:0,right:8,textStyle:{color:'#666',fontSize:11}},
+      grid:{top:32,bottom:60,left:16,right:16,containLabel:true},
+      xAxis:{
+        type:'category',data:bins,
+        axisLabel:{color:'#666',fontSize:9,rotate:30,interval:0},
+        axisLine:{lineStyle:{color:'#ddd'}},
+        name:'碳排放量 (kg)',nameTextStyle:{color:'#888',fontSize:11},nameLocation:'middle',nameGap:46
+      },
+      yAxis:{
+        type:'log',
+        name:'频次 (对数轴)',nameTextStyle:{color:'#888',fontSize:11},
+        axisLabel:{color:'#666',fontSize:10},
+        splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}},
+        min:1
+      },
+      series:[
+        {
+          name:'频次',type:'bar',data:counts,barMaxWidth:36,
+          itemStyle:{borderRadius:[4,4,0,0],
+            color:{type:'linear',x:0,y:0,x2:0,y2:1,
+              colorStops:[{offset:0,color:'#8b5cf6'},{offset:1,color:'#c4b5fd'}]}},
+          label:{show:true,position:'top',fontSize:10,color:'#666',formatter:function(p){return p.value>0?p.value:'';}}
+        },
+        {
+          name:'拟合曲线',type:'line',data:fit,smooth:true,
+          symbol:'circle',symbolSize:5,
+          lineStyle:{color:'#f97316',width:2.5},
+          itemStyle:{color:'#f97316'},
+          z:10
+        }
+      ]
+    });
+  }catch(e){console.error('evo freq',e);}
+  try{
+    var bRes=await axios.get('/api/evolution/path');
+    var bTL=bRes.data.timeline,bData=bRes.data.data;
+    var bAllRows=bData.flat();
+    var bProjects=[];var bSeen={};
+    bAllRows.forEach(function(r){if(!bSeen[r[3]]){bSeen[r[3]]=1;bProjects.push(r[3]);}});
+    bProjects.sort();
+    var bColors=['#3b82f6','#ec4899','#10b981','#f59e0b','#8b5cf6','#ef4444','#0ea5e9','#22c55e','#f97316','#a855f7'];
+    var bMaxUsage=Math.max.apply(null,bAllRows.map(function(r){return r[2];})) || 1;
+    var bEl=document.getElementById('evo-chart-bubble');if(!bEl)return;
+    if(_evoCharts.bubble){_evoCharts.bubble.dispose();}
+    _evoCharts.bubble=echarts.init(bEl);
+    var bOpts=bData.map(function(qData){
+      return{series:bProjects.map(function(proj){
+        return{data:qData.filter(function(r){return r[3]===proj;}).map(function(r){return[parseFloat(r[0].toFixed(2)),parseFloat(r[1].toFixed(2)),r[2]];})};
+      })};
+    });
+    _evoCharts.bubble.setOption({
+      baseOption:{
+        timeline:{axisType:'category',autoPlay:true,playInterval:1800,data:bTL,left:0,right:0,bottom:0,lineStyle:{color:'#ddd'},label:{color:'#666',fontSize:10},controlStyle:{color:'#8b5cf6',borderColor:'#8b5cf6'}},
+        backgroundColor:'transparent',
+        legend:{data:bProjects.map(evoPrjN),top:0,type:'scroll',textStyle:{color:'#666',fontSize:10}},
+        grid:{top:60,bottom:80,left:60,right:30},
+        tooltip:{trigger:'item',backgroundColor:'rgba(255,255,255,0.95)',borderColor:'#ccc',textStyle:{color:'#333'},formatter:function(p){return '<b>'+p.seriesName+'</b><br/>💰 成本: $'+p.value[0]+'<br/>🌿 碳排: '+p.value[1]+' kg<br/>⚡ 用量: '+parseFloat(p.value[2]).toFixed(1);}},
+        xAxis:{type:'value',name:'成本 ($)',nameTextStyle:{color:'#666'},splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}},axisLine:{lineStyle:{color:'#ddd'}}},
+        yAxis:{type:'value',name:'碳排放 (kg)',nameTextStyle:{color:'#666'},splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}},axisLine:{lineStyle:{color:'#ddd'}}},
+        series:bProjects.map(function(p,i){return{name:evoPrjN(p),type:'scatter',symbolSize:function(d){return Math.max(8,Math.min(52,(d[2]/bMaxUsage)*52+6));},itemStyle:{color:bColors[i%bColors.length],opacity:0.78},emphasis:{focus:'series',scale:1.2},animationDurationUpdate:1500,animationEasingUpdate:'linear'};})
+      },
+      options:bOpts
+    });
+  }catch(e){console.error('loadEvolution bubble',e);}
+}
+
+// ===== DEPTH =====
+var _depCharts={};
+var _depSpatialData=null;
+var DEP_PRJ_MAP={'proj-retail':'零售分析','proj-hr':'人力资源','proj-support':'客户支持','proj-analytics':'数据分析','proj-sales':'销售运营','proj-mlresearch':'AI研究','proj-app':'客户App','proj-finance':'财务风控','proj-infra':'基础架构','proj-marketing':'数字营销'};
+function evoPrjN(k){return DEP_PRJ_MAP[k]||k;}
+function depRenderSpatial(svc){
+  document.querySelectorAll('#dep-spatial-tabs button').forEach(function(b){b.className='px-2 py-1 text-xs rounded transition '+(b.dataset.svc===svc?'bg-blue-500 text-white':'bg-gray-100 text-gray-600 hover:bg-gray-200');});
+  if(!_depSpatialData)return;
+  var heatData=(!svc||svc==='all')?_depSpatialData.heatmap:(_depSpatialData.by_service[svc]||[]);
+  var vals=heatData.map(function(d){return d[2];});
+  var maxVal=vals.length?Math.max.apply(null,vals):1;
+  var el=document.getElementById('dep-chart-spatial');if(!el)return;
+  if(!_depCharts.spatial){_depCharts.spatial=echarts.init(el);}
+  _depCharts.spatial.setOption({backgroundColor:'transparent',tooltip:{position:'top',backgroundColor:'rgba(255,255,255,0.95)',borderColor:'#ccc',textStyle:{color:'#333'},formatter:function(p){return _depSpatialData.quarters[p.value[0]]+'<br>'+depTR(_depSpatialData.regions[p.value[1]])+'<br><b>'+p.value[2].toFixed(1)+' kg</b>';}},grid:{left:'20%',right:'8%',top:'5%',bottom:'20%'},xAxis:{type:'category',data:_depSpatialData.quarters,axisLabel:{rotate:30,color:'#666',fontSize:10},axisLine:{lineStyle:{color:'#ddd'}}},yAxis:{type:'category',data:_depSpatialData.regions.map(depTR),axisLabel:{fontSize:10,color:'#666'},axisLine:{lineStyle:{color:'#ddd'}}},visualMap:{min:0,max:maxVal,calculable:true,orient:'horizontal',left:'center',bottom:0,inRange:{color:['#f0fdf4','#86efac','#22c55e','#15803d','#052e16']},textStyle:{color:'#666'}},series:[{type:'heatmap',data:heatData,label:{show:false}}]});
+}
+var DEP_SVC_MAP={'compute_engine':'弹性计算(GCE)','gke':'容器引擎(GKE)','cloud_loadbalancer':'负载均衡','bigquery':'BigQuery','genai_api':'GenAI API','pubsub':'Pub/Sub','cloud_storage':'对象存储','vertex_ai':'Vertex AI','cloud_functions':'Cloud Functions','cloud_run':'Cloud Run','cloud_sql':'Cloud SQL','kubernetes_engine':'K8s Engine','networking':'网络传输'};
+var DEP_RGN_MAP={'us-central1':'美国中部','us-east1':'美国东部','europe-west1':'欧洲西部','europe-north1':'欧洲北部','asia-east1':'亚太东部','asia-northeast1':'亚太东北','asia-south1':'亚太南部','me-central1':'中东中部','australia-southeast1':'澳洲东南','southamerica-east1':'南美东部'};
+function depTS(k){return DEP_SVC_MAP[k]||k;}
+function depTR(k){return DEP_RGN_MAP[k]||k;}
+async function depLoadPeaks(peakDate){
+  var url='/api/depth/peaks';
+  if(peakDate)url+='?peak_date='+encodeURIComponent(peakDate);
+  var res=await axios.get(url);
+  var d=res.data||{};
+  var lbl=document.getElementById('dep-peak-label');
+  if(lbl&&d.peak_date)lbl.textContent='峰值日：'+d.peak_date;
+  var sel=document.getElementById('dep-peak-sel');
+  if(sel&&(d.top_peaks||[]).length&&sel.options.length===0){
+    (d.top_peaks||[]).forEach(function(p){
+      var opt=document.createElement('option');
+      opt.value=p.date;
+      opt.textContent=p.date.slice(5)+' ('+p.total.toFixed(0)+'kg)';
+      sel.appendChild(opt);
+    });
+    sel.onchange=function(){depLoadPeaks(sel.value);};
+  }
+  depRenderPeaks(d);
+}
+function depRenderPeaks(d){
+  var el=document.getElementById('dep-chart-peak');if(!el)return;
+  if(_depCharts.peak){_depCharts.peak.dispose();}
+  _depCharts.peak=echarts.init(el);
+  var dates=d.dates||[],seriesData=d.series||[],peakDate=d.peak_date;
+  var PRJ={'proj-retail':'零售分析','proj-hr':'人力资源','proj-support':'客户支持','proj-analytics':'数据分析','proj-sales':'销售运营','proj-mlresearch':'AI研究','proj-app':'客户App','proj-finance':'财务风控','proj-infra':'基础架构','proj-marketing':'数字营销'};
+  var COLORS=['#3b82f6','#f59e0b','#8b5cf6','#ec4899','#14b8a6','#f97316','#06b6d4','#84cc16','#a855f7','#ef4444'];
+  var peakIdx=dates.indexOf(peakDate);
+  var series=seriesData.map(function(s,i){
+    var c=COLORS[i%COLORS.length];
+    return{
+      name:PRJ[s.project]||s.project,
+      type:'line',
+      stack:'total',
+      smooth:true,
+      data:s.data,
+      lineStyle:{width:1.5,color:c},
+      itemStyle:{color:c},
+      areaStyle:{color:c,opacity:0.75},
+      emphasis:{focus:'series'},
+      symbol:'none'
+    };
+  });
+  // 峰值日标注线
+  var markLine=peakIdx>=0?{
+    silent:true,
+    symbol:'none',
+    lineStyle:{color:'#ef4444',type:'dashed',width:2},
+    label:{formatter:'峰值日\n'+peakDate,color:'#ef4444',fontSize:11,position:'insideEndTop'},
+    data:[{xAxis:peakDate}]
+  }:null;
+  if(markLine&&series.length)series[0].markLine=markLine;
+  _depCharts.peak.setOption({
+    backgroundColor:'transparent',
+    tooltip:{
+      trigger:'axis',
+      axisPointer:{type:'cross',crossStyle:{color:'#999'}},
+      backgroundColor:'rgba(255,255,255,0.95)',borderColor:'#ccc',textStyle:{color:'#333'},
+      formatter:function(params){
+        var total=0;
+        var lines=params.map(function(p){
+          total+=p.value||0;
+          return'<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+p.color+';margin-right:4px;"></span>'+p.seriesName+'：<b>'+p.value+'</b> kg';
+        });
+        return params[0].axisValue+(params[0].axisValue===peakDate?'  <b style="color:#ef4444">★峰值日</b>':'')+'<br/>'+lines.join('<br/>')+'<br/>合计：<b>'+total.toFixed(2)+'</b> kg';
+      }
+    },
+    legend:{type:'scroll',bottom:0,left:'center',textStyle:{color:'#666',fontSize:10},itemWidth:12,itemHeight:8},
+    grid:{top:16,bottom:52,left:16,right:16,containLabel:true},
+    xAxis:{
+      type:'category',data:dates,
+      axisLabel:{color:'#666',fontSize:10,rotate:30},
+      axisLine:{lineStyle:{color:'#ddd'}},
+      axisTick:{show:false}
+    },
+    yAxis:{
+      type:'value',name:'碳排放(kg)',nameTextStyle:{color:'#888',fontSize:11},
+      axisLabel:{color:'#666',fontSize:10},
+      splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}}
+    },
+    series:series
+  });
+}
+async function loadDepth(){
+  try{
+    var sqRes=await axios.get('/api/analysis/spatial_quarter');
+    _depSpatialData=sqRes.data;
+    var tabs=document.getElementById('dep-spatial-tabs');
+    if(tabs){
+      var svcs=['all'].concat(_depSpatialData.services||[]);
+      tabs.innerHTML=svcs.map(function(s,i){return '<button onclick="depRenderSpatial(\''+s+'\')" data-svc="'+s+'" class="px-2 py-1 text-xs rounded transition '+(i===0?'bg-blue-500 text-white':'bg-gray-100 text-gray-600 hover:bg-gray-200')+'">'+(s==='all'?'全部':depTS(s))+'</button>';}).join('');
+    }
+    depRenderSpatial('all');
+  }catch(e){console.error('depth spatial',e);}
+  try{
+    await depLoadPeaks();
+  }catch(e){console.error('depth peak',e);}
+  try{
+    var res4=await axios.get('/api/depth/spatial_3d');
+    var el4=document.getElementById('dep-chart-3d');if(!el4)return;
+    if(_depCharts.v3d){_depCharts.v3d.dispose();}
+    if(res4.data&&res4.data.length>0){
+      _depCharts.v3d=echarts.init(el4);
+      var raw4=res4.data;
+      var SVC_COLORS={'compute_engine':'#3b82f6','gke':'#8b5cf6','cloud_loadbalancer':'#06b6d4','bigquery':'#f59e0b','genai_api':'#ec4899','pubsub':'#14b8a6','cloud_storage':'#f97316','vertex_ai':'#a855f7','cloud_functions':'#22c55e','cloud_run':'#0ea5e9','cloud_sql':'#ef4444','kubernetes_engine':'#6366f1','networking':'#84cc16'};
+      var SVC_MAP={'compute_engine':'弹性计算','gke':'容器引擎','cloud_loadbalancer':'负载均衡','bigquery':'BigQuery','genai_api':'GenAI API','pubsub':'Pub/Sub','cloud_storage':'对象存储','vertex_ai':'Vertex AI','cloud_functions':'云函数','cloud_run':'Cloud Run','cloud_sql':'Cloud SQL','kubernetes_engine':'K8s引擎','networking':'网络传输'};
+      var services=[...new Set(raw4.map(function(d){return d.service;}))].sort();
+      var intensities=raw4.map(function(d){return d.intensity;});
+      var maxI=Math.max.apply(null,intensities)||1,minI=Math.min.apply(null,intensities)||0;
+      var series4=services.map(function(svc){
+        var c=SVC_COLORS[svc]||'#94a3b8';
+        var pts=raw4.filter(function(d){return d.service===svc;}).map(function(d){
+          return{value:[d.lng,d.lat,d.intensity],name:depTR(d.region),_d:d};
+        });
+        return{
+          type:'scatter3D',coordinateSystem:'globe',name:SVC_MAP[svc]||svc,
+          data:pts,
+          symbolSize:function(v){return Math.max(6,Math.min(22,(v[2]-minI)/(maxI-minI||1)*16+6));},
+          itemStyle:{color:c,opacity:0.88,borderWidth:0.5,borderColor:'rgba(255,255,255,0.4)'},
+          emphasis:{itemStyle:{opacity:1,borderWidth:1.5}}
+        };
+      });
+      _depCharts.v3d.setOption({
+        backgroundColor:'#0a0f1e',
+        legend:{show:true,orient:'vertical',right:8,top:'middle',
+          data:services.map(function(s){return{name:SVC_MAP[s]||s,itemStyle:{color:SVC_COLORS[s]||'#94a3b8'}};}),
+          textStyle:{color:'#cbd5e1',fontSize:10},itemWidth:10,itemHeight:10,
+          type:'scroll',pageTextStyle:{color:'#94a3b8'}},
+        tooltip:{show:true,backgroundColor:'rgba(15,23,42,0.95)',borderColor:'#334155',textStyle:{color:'#f1f5f9'},
+          formatter:function(p){
+            var d=p.data._d;
+            return'<b style="color:'+(SVC_COLORS[d.service]||'#fff')+'">'+(SVC_MAP[d.service]||d.service)+'</b><br/>'
+              +'区域：'+depTR(d.region)+'<br/>'
+              +'碳强度：<b style="color:#f97316">'+d.intensity.toFixed(6)+'</b> kg/unit<br/>'
+              +'总排放：<b style="color:#ef4444">'+d.emission.toFixed(2)+'</b> kg';
+          }},
+        globe:{
+          baseTexture:'https://fastly.jsdelivr.net/gh/apache/echarts-website@asf-site/examples/data-gl/asset/world.topo.bathy.200401.jpg',
+          heightTexture:'https://fastly.jsdelivr.net/gh/apache/echarts-website@asf-site/examples/data-gl/asset/world.topo.bathy.200401.jpg',
+          displacementScale:0.05,shading:'realistic',
+          environment:'#0a0f1e',
+          atmosphere:{show:true,offset:3,color:'#1e3a5f',glowPower:0.8},
+          light:{ambient:{intensity:0.6},main:{intensity:2.0,shadow:true,alpha:35,beta:170}},
+          viewControl:{autoRotate:true,autoRotateSpeed:4,distance:230,targetCoord:[20,15]},
+          postEffect:{enable:true,bloom:{enable:true,intensity:0.4}}
+        },
+        series:series4
+      });
+    }else{el4.innerHTML='<div class="flex items-center justify-center h-full opacity-40">无3D数据</div>';}
+  }catch(e){console.error('depth 3d',e);document.getElementById('dep-chart-3d').innerHTML='<div class="flex items-center justify-center h-full text-red-400">地图加载失败</div>';}
+  var _interData=null;
+  var _interMetric='total';
+  var INTER_YEAR_COLORS=['#3b82f6','#f97316','#10b981','#ec4899','#a855f7','#eab308'];
+  var INTER_MONTH_LABELS=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+  function interSwitchTab(btn){
+    document.querySelectorAll('#inter-tabs .tab-btn').forEach(function(b){b.classList.remove('active');});
+    btn.classList.add('active');
+    _interMetric=btn.getAttribute('data-m');
+    if(_interData) interRender(_interData,_interMetric);
+  }
+  function interRender(data,metric){
+    var el=document.getElementById('dep-chart-inter');if(!el)return;
+    if(_depCharts.inter){_depCharts.inter.dispose();}
+    _depCharts.inter=echarts.init(el);
+    var years=data.years||[];
+    var metricData=data[metric]||{};
+    var isIntensity=(metric==='intensity');
+    var unit=isIntensity?'kg/unit':'kg';
+    var series=years.map(function(y,i){
+      var color=INTER_YEAR_COLORS[i%INTER_YEAR_COLORS.length];
+      return{
+        name:y+'年',type:'line',smooth:true,
+        data:(metricData[y]||[]).map(function(v){return v===0?null:v;}),
+        connectNulls:false,
+        symbol:'circle',symbolSize:5,
+        lineStyle:{width:2.5,color:color},
+        itemStyle:{color:color},
+        areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:color.replace(')',',0.25)').replace('rgb','rgba')},{offset:1,color:color.replace(')',',0.02)').replace('rgb','rgba')}]}},
+        emphasis:{focus:'series',lineStyle:{width:3.5}}
+      };
+    });
+    _depCharts.inter.setOption({
+      backgroundColor:'transparent',
+      tooltip:{
+        trigger:'axis',
+        backgroundColor:'rgba(15,23,42,0.95)',
+        borderColor:'#334155',
+        textStyle:{color:'#f1f5f9',fontSize:12},
+        formatter:function(params){
+          var idx=params[0].dataIndex;
+          var html='<div style="font-weight:600;margin-bottom:4px;color:#94a3b8">'+INTER_MONTH_LABELS[idx]+'</div>';
+          params.forEach(function(p){
+            if(p.value==null)return;
+            html+='<div style="display:flex;align-items:center;gap:6px;margin:2px 0">'
+              +'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+p.color+'"></span>'
+              +'<span>'+p.seriesName+'</span>'
+              +'<b style="margin-left:auto;padding-left:12px">'+p.value.toFixed(isIntensity?6:2)+' '+unit+'</b>'
+              +'</div>';
+          });
+          return html;
+        }
+      },
+      legend:{
+        data:years.map(function(y,i){return{name:y+'年',itemStyle:{color:INTER_YEAR_COLORS[i%INTER_YEAR_COLORS.length]}};}),
+        textStyle:{color:'#94a3b8',fontSize:12},
+        top:0,right:10,
+        icon:'circle',itemWidth:10,itemHeight:10
+      },
+      grid:{top:40,right:20,bottom:40,left:60,containLabel:true},
+      xAxis:{
+        type:'category',
+        data:INTER_MONTH_LABELS,
+        axisLine:{lineStyle:{color:'#334155'}},
+        axisTick:{lineStyle:{color:'#334155'}},
+        axisLabel:{color:'#94a3b8',fontSize:12}
+      },
+      yAxis:{
+        type:'value',
+        name:isIntensity?'碳强度 (kg/unit)':'碳排放量 (kg)',
+        nameTextStyle:{color:'#64748b',fontSize:11},
+        axisLine:{show:false},
+        axisTick:{show:false},
+        axisLabel:{color:'#94a3b8',fontSize:11,formatter:function(v){return isIntensity?v.toFixed(4):(v>=1000?(v/1000).toFixed(1)+'k':v);}},
+        splitLine:{lineStyle:{type:'dashed',color:'#1e293b'}}
+      },
+      series:series
+    });
+  }
+  try{
+    var res5=await axios.get('/api/depth/interannual');
+    _interData=res5.data;
+    interRender(_interData,_interMetric);
+  }catch(e){console.error('depth inter',e);}
+}
+// ===== FACTORS =====
+var _facCharts={},_facCache=null;
+var FAC_COLORS=['#f97316','#8b5cf6','#0ea5e9','#10b981','#ec4899','#64748b'];
+var FAC_SVC_MAP={'compute_engine':'弹性计算','gke':'容器引擎','cloud_loadbalancer':'负载均衡','bigquery':'大数据分析','genai_api':'生成式AI接口','pubsub':'消息队列','cloud_storage':'对象存储','vertex_ai':'智能训练服务','cloud_functions':'云函数','cloud_run':'容器托管','cloud_sql':'云数据库','kubernetes_engine':'Kubernetes引擎','networking':'网络传输'};
+var FAC_REGION_MAP={'us-central1':'美国中部','us-east1':'美国东部','europe-west1':'欧洲西部','europe-north1':'欧洲北部','asia-east1':'亚洲东部','asia-northeast1':'亚洲东北','asia-south1':'亚洲南部','me-central1':'中东中部','australia-southeast1':'澳洲东南','southamerica-east1':'南美东部'};
+var FAC_PROJECT_MAP={'proj-infra':'基础设施项目','proj-hr':'人力资源项目','proj-app':'应用系统项目','proj-retail':'零售业务项目','proj-analytics':'数据分析项目','proj-support':'运维支持项目','proj-finance':'财务管理项目','proj-marketing':'市场营销项目'};
+function facName(k){return FAC_SVC_MAP[k]||k||'-';}
+function facRegion(k){return FAC_REGION_MAP[k]||k||'-';}
+function facProject(k){return FAC_PROJECT_MAP[k]||(/^proj-/.test(k||'')?('项目-'+String(k).replace(/^proj-/,'')): (k||'-'));}
+function facDispose(id,key){var el=document.getElementById(id);if(!el)return null;if(_facCharts[key]){_facCharts[key].dispose();} _facCharts[key]=echarts.init(el);return _facCharts[key];}
+function facPct(v){return (Number(v)||0).toFixed(2)+'%';}
+async function loadFactors(){
+  try{
+    var rs=await Promise.all([
+      axios.get('/api/analysis/factors/summary'),
+      axios.get('/api/analysis/factors/ranking'),
+      axios.get('/api/analysis/factors/mechanism'),
+      axios.get('/api/analysis/factors/linkage')
+    ]);
+    _facCache={summary:rs[0].data||{},ranking:(rs[1].data||{}).items||[],mechanism:(rs[2].data||{}).items||[],linkage:rs[3].data||{}};
+    facRenderSummary();
+    facRenderRanking();
+    facRenderMechanism();
+    facRenderScatter();
+    facRenderService();
+    facRenderBubble();
+    facRenderRegion();
+    facRenderProject();
+    facRenderTrend();
+  }catch(e){
+    console.error('loadFactors',e);
+    var summary=document.getElementById('fac-summary');if(summary)summary.textContent='关键因素分析加载失败，请检查接口或数据源。';
+  }
+  try{
+    await facLoadCase(null,null);
+  }catch(e){console.error('fac case',e);}
+  var _optData=null, _optMetric='emission';
+  var OPT_REGION_MAP={'us-central1':'美国中部','us-east1':'美国东部','europe-west1':'欧洲西部','europe-north1':'欧洲北部','asia-east1':'亚洲东部','asia-northeast1':'亚洲东北','asia-south1':'亚洲南部','me-central1':'中东中部','australia-southeast1':'澳洲东南','southamerica-east1':'南美东部'};
+  var OPT_SVC_MAP={'compute_engine':'弹性计算','gke':'容器引擎','cloud_loadbalancer':'负载均衡','bigquery':'BigQuery','genai_api':'GenAI API','pubsub':'Pub/Sub','cloud_storage':'对象存储','vertex_ai':'Vertex AI','cloud_functions':'云函数','cloud_run':'Cloud Run','cloud_sql':'Cloud SQL','kubernetes_engine':'K8s引擎','networking':'网络传输'};
+  function optSwitchTab(btn){
+    document.querySelectorAll('#opt-tabs .tab-btn').forEach(function(b){b.classList.remove('active');});
+    btn.classList.add('active');
+    _optMetric=btn.getAttribute('data-m');
+    if(_optData) optRender(_optData, _optMetric);
+  }
+  function optRender(payload, metric){
+    var optEl=document.getElementById('fac-chart-opt');if(!optEl)return;
+    if(_facCharts.opt){_facCharts.opt.dispose();}
+    _facCharts.opt=echarts.init(optEl);
+
+    var services=payload.services||[], regions=payload.regions||[];
+    var matrix=metric==='intensity'?(payload.int_matrix||[]):(payload.em_matrix||[]);
+    var svcTotal=payload.svc_total||[], regTotal=payload.reg_total||[];
+    var isInt=(metric==='intensity');
+    var unit=isInt?'kg/unit':'kg';
+
+    var svcLabels=services.map(function(s){return OPT_SVC_MAP[s]||s;});
+    var regLabels=regions.map(function(r){return OPT_REGION_MAP[r]||r;});
+
+    // 构建服务汇总 map 供 tooltip 使用
+    var svcTotalMap={};
+    services.forEach(function(s,i){svcTotalMap[s]=svcTotal[i]||0;});
+    var regTotalMap={};
+    regions.forEach(function(r,i){regTotalMap[r]=regTotal[i]||0;});
+
+    var heatData=[], allVals=[];
+    matrix.forEach(function(row,si){
+      row.forEach(function(v,ri){
+        heatData.push([ri, si, v===null?null:v]);
+        if(v!==null) allVals.push(v);
+      });
+    });
+    var maxVal=allVals.length?Math.max.apply(null,allVals):1;
+    var minVal=allVals.length?Math.min.apply(null,allVals):0;
+
+    _facCharts.opt.setOption({
+      backgroundColor:'transparent',
+      tooltip:{
+        position:'top',
+        backgroundColor:'rgba(15,23,42,0.95)',borderColor:'#334155',
+        textStyle:{color:'#f1f5f9',fontSize:11},
+        formatter:function(p){
+          var sv=svcLabels[p.value[1]]||'', rv=regLabels[p.value[0]]||'';
+          var svcKey=services[p.value[1]]||'', regKey=regions[p.value[0]]||'';
+          if(p.value[2]===null) return '<b>'+sv+'</b> × '+rv+'<br/><span style="opacity:0.5">无数据</span>';
+          var val=isInt?Number(p.value[2]).toFixed(6):Number(p.value[2]).toFixed(2);
+          var st=svcTotalMap[svcKey]||0, rt=regTotalMap[regKey]||0;
+          return '<b style="color:#f97316">'+sv+'</b> × '+rv
+            +'<br/>'+(isInt?'碳强度':'碳排总量')+': <b>'+val+' '+unit+'</b>'
+            +'<br/><span style="color:#94a3b8;font-size:10px">服务合计 '+st.toFixed(0)+' kg ｜ 区域合计 '+rt.toFixed(0)+' kg</span>';
+        }
+      },
+      grid:{top:10, bottom:10, left:10, right:10, containLabel:true},
+      xAxis:{
+        type:'category', data:regLabels,
+        splitArea:{show:true,areaStyle:{color:['rgba(255,255,255,0.02)','rgba(255,255,255,0.04)']}},
+        axisLabel:{color:'#94a3b8',fontSize:11,rotate:35,interval:0,margin:8},
+        axisLine:{lineStyle:{color:'#334155'}},axisTick:{show:false}
+      },
+      yAxis:{
+        type:'category', data:svcLabels,
+        splitArea:{show:true,areaStyle:{color:['rgba(255,255,255,0.02)','rgba(255,255,255,0.04)']}},
+        axisLabel:{color:'#94a3b8',fontSize:11,margin:8},
+        axisLine:{lineStyle:{color:'#334155'}},axisTick:{show:false}
+      },
+      visualMap:{
+        min:minVal, max:maxVal, calculable:true,
+        orient:'horizontal', left:'center', bottom:0,
+        itemWidth:12, itemHeight:120,
+        inRange:{color:['#0f172a','#1e3a5f','#1d4ed8','#f97316','#ef4444']},
+        textStyle:{color:'#94a3b8',fontSize:10},
+        text:[isInt?'高强度':'高排放', isInt?'低强度':'低排放'],
+        formatter:function(v){return isInt?v.toFixed(4):v.toFixed(0);}
+      },
+      series:[{
+        name:'热力矩阵', type:'heatmap',
+        data:heatData, label:{show:false},
+        emphasis:{itemStyle:{shadowBlur:10,shadowColor:'rgba(249,115,22,0.7)'}}
+      }]
+    });
+  }
+  try{
+    var optRes=await axios.get('/api/evolution/optimization');
+    _optData=optRes.data||{};
+    optRender(_optData, _optMetric);
+  }catch(e){console.error('fac opt',e);}
+}
+async function facLoadCase(projectId,service){
+  var url='/api/evolution/case_study';
+  if(projectId&&service)url+='?project_id='+encodeURIComponent(projectId)+'&service='+encodeURIComponent(service);
+  var res=await axios.get(url);
+  var d=res.data||{};
+  var sel=document.getElementById('fac-case-selector');
+  if(sel&&(d.top_cases||[]).length&&sel.options.length===0){
+    (d.top_cases||[]).forEach(function(c){
+      var opt=document.createElement('option');
+      opt.value=c.project_id+'||'+c.service;
+      var pname=FAC_PROJECT_MAP[c.project_id]||(c.project_id||'');
+      var sname=FAC_SVC_MAP[c.service]||(c.service||'');
+      opt.textContent=pname+' · '+sname+' ('+c.total_emission.toFixed(0)+'kg)';
+      if(c.project_id===d.project_id&&c.service===d.service)opt.selected=true;
+      sel.appendChild(opt);
+    });
+    sel.onchange=function(){var p=sel.value.split('||');facLoadCase(p[0],p[1]);};
+  }
+  facRenderCase(d);
+}
+function facRenderCase(d){
+  var REGION_MAP={'us-central1':'美国中部','us-east1':'美国东部','europe-west1':'欧洲西部','europe-north1':'欧洲北部','asia-east1':'亚洲东部','asia-northeast1':'亚洲东北','asia-south1':'亚洲南部','me-central1':'中东中部','australia-southeast1':'澳洲东南','southamerica-east1':'南美东部'};
+  var svcName=FAC_SVC_MAP[d.service]||(d.service||'');
+  var projName=FAC_PROJECT_MAP[d.project_id]||(d.project_id||'');
+
+  // ── 上面板：时序协同图 ──────────────────────────────
+  var elTs=document.getElementById('fac-chart-case-ts');
+  if(elTs){
+    if(_facCharts.caseTs){_facCharts.caseTs.dispose();}
+    _facCharts.caseTs=echarts.init(elTs);
+    var dates=d.dates||[];
+    // 滑动窗口平均（7天）平滑碳排曲线
+    var emSmooth=(d.emission||[]).map(function(v,i,arr){
+      var s=0,c=0;
+      for(var j=Math.max(0,i-3);j<=Math.min(arr.length-1,i+3);j++){s+=arr[j];c++;}
+      return c?Math.round(s/c*100)/100:v;
+    });
+    _facCharts.caseTs.setOption({
+      backgroundColor:'transparent',
+      tooltip:{trigger:'axis',backgroundColor:'rgba(15,23,42,0.95)',borderColor:'#334155',textStyle:{color:'#f1f5f9',fontSize:11},
+        formatter:function(params){
+          var html='<div style="font-weight:600;color:#94a3b8;margin-bottom:4px">'+params[0].axisValue+'</div>';
+          params.forEach(function(p){
+            if(p.value==null)return;
+            html+='<div style="display:flex;align-items:center;gap:6px;margin:2px 0">'
+              +'<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+p.color+'"></span>'
+              +'<span>'+p.seriesName+'</span>'
+              +'<b style="margin-left:auto;padding-left:10px">'+p.value+'</b></div>';
+          });
+          return html;
+        }
+      },
+      legend:{data:['碳排放(kg)','7日均线','碳强度','成本(USD)'],textStyle:{color:'#94a3b8',fontSize:11},top:0,right:10,icon:'circle',itemWidth:8,itemHeight:8},
+      grid:{top:36,bottom:36,left:60,right:70,containLabel:true},
+      xAxis:{type:'category',data:dates,
+        axisLabel:{color:'#64748b',fontSize:10,rotate:30,
+          formatter:function(v){return v.slice(5);}},
+        axisLine:{lineStyle:{color:'#1e293b'}},axisTick:{show:false}},
+      yAxis:[
+        {type:'value',name:'碳排(kg)',nameTextStyle:{color:'#64748b',fontSize:10},
+         axisLabel:{color:'#94a3b8',fontSize:10},splitLine:{lineStyle:{type:'dashed',color:'#1e293b'}},axisLine:{show:false},axisTick:{show:false}},
+        {type:'value',name:'成本/强度',nameTextStyle:{color:'#64748b',fontSize:10},
+         position:'right',axisLabel:{color:'#94a3b8',fontSize:10},splitLine:{show:false},axisLine:{show:false},axisTick:{show:false}}
+      ],
+      series:[
+        {name:'碳排放(kg)',type:'bar',data:d.emission||[],
+         itemStyle:{color:'rgba(239,68,68,0.55)',borderRadius:[2,2,0,0]},
+         emphasis:{itemStyle:{color:'rgba(239,68,68,0.9)'}}},
+        {name:'7日均线',type:'line',data:emSmooth,smooth:true,
+         lineStyle:{color:'#ef4444',width:2.5},itemStyle:{color:'#ef4444'},
+         symbol:'none'},
+        {name:'碳强度',type:'line',data:d.intensity||[],smooth:true,yAxisIndex:1,
+         lineStyle:{color:'#f97316',width:1.8,type:'dashed'},itemStyle:{color:'#f97316'},
+         symbol:'none'},
+        {name:'成本(USD)',type:'line',data:d.cost||[],smooth:true,yAxisIndex:1,
+         lineStyle:{color:'#a855f7',width:1.8},itemStyle:{color:'#a855f7'},
+         symbol:'circle',symbolSize:3}
+      ]
+    });
+  }
+
+  // ── 下面板：区域空间分布（双轴横向条形）──────────────
+  var elReg=document.getElementById('fac-chart-case-region');
+  if(elReg){
+    if(_facCharts.caseReg){_facCharts.caseReg.dispose();}
+    _facCharts.caseReg=echarts.init(elReg);
+    var regions=(d.regions||[]).map(function(r){return REGION_MAP[r]||r;});
+    var regEm=d.reg_emission||[];
+    var regInt=d.reg_intensity||[];
+    var maxEm=Math.max.apply(null,regEm)||1;
+    _facCharts.caseReg.setOption({
+      backgroundColor:'transparent',
+      tooltip:{trigger:'axis',backgroundColor:'rgba(15,23,42,0.95)',borderColor:'#334155',textStyle:{color:'#f1f5f9',fontSize:11},
+        formatter:function(params){
+          var html='<b style="color:#94a3b8">'+params[0].axisValue+'</b><br/>';
+          params.forEach(function(p){
+            html+='<span style="color:'+p.color+'">'+p.seriesName+'</span>: <b>'+p.value+'</b><br/>';
+          });
+          return html;
+        }
+      },
+      legend:{data:['碳排总量(kg)','碳强度(kg/unit)'],textStyle:{color:'#94a3b8',fontSize:11},top:0,right:10,icon:'circle',itemWidth:8,itemHeight:8},
+      grid:{top:32,bottom:24,left:80,right:70,containLabel:true},
+      xAxis:[
+        {type:'value',name:'碳排(kg)',nameTextStyle:{color:'#64748b',fontSize:10},
+         axisLabel:{color:'#94a3b8',fontSize:10},splitLine:{lineStyle:{type:'dashed',color:'#1e293b'}},axisLine:{show:false}},
+        {type:'value',name:'碳强度',nameTextStyle:{color:'#64748b',fontSize:10},
+         axisLabel:{color:'#94a3b8',fontSize:10},splitLine:{show:false},axisLine:{show:false}}
+      ],
+      yAxis:{type:'category',data:regions,
+        axisLabel:{color:'#94a3b8',fontSize:11},axisLine:{lineStyle:{color:'#1e293b'}},axisTick:{show:false}},
+      series:[
+        {name:'碳排总量(kg)',type:'bar',data:regEm,barMaxWidth:16,
+         itemStyle:{borderRadius:[0,4,4,0],
+           color:function(p){
+             var t=regEm[p.dataIndex]/maxEm;
+             var r=Math.round(59+t*180),g=Math.round(130-t*100),b=Math.round(246-t*200);
+             return 'rgb('+r+','+g+','+b+')';
+           }},
+         label:{show:true,position:'right',color:'#94a3b8',fontSize:10,formatter:'{c}'}},
+        {name:'碳强度(kg/unit)',type:'line',data:regInt,xAxisIndex:1,
+         lineStyle:{color:'#f97316',width:2},itemStyle:{color:'#f97316'},
+         symbol:'circle',symbolSize:5}
+      ]
+    });
+  }
+}
+function facRenderSummary(){
+  if(!_facCache)return;
+  var s=_facCache.summary||{},tops=s.top_factors||[];
+  [['fac-top1',0],['fac-top2',1],['fac-top3',2]].forEach(function(pair){
+    var item=tops[pair[1]]||{};
+    var el=document.getElementById(pair[0]); if(el)el.textContent=item.factor_name||'--';
+    var de=document.getElementById(pair[0]+'-dim'); if(de)de.textContent=item.dimension?(item.dimension+' · '+facPct(item.contribution_pct)):'--';
+  });
+  var sample=document.getElementById('fac-sample'); if(sample)sample.textContent=(s.sample_size||0).toLocaleString('zh-CN');
+  var summary=document.getElementById('fac-summary');
+  if(summary)summary.innerHTML=(s.main_reason||'暂无分析结论。')+'<br><span class="text-xs opacity-50">高排放服务：'+facName(s.highest_service)+' ｜ 高排放区域：'+facRegion(s.highest_region)+' ｜ 高排放项目：'+facProject(s.highest_project)+'</span>';
+}
+function facRenderRanking(){
+  if(!_facCache)return;
+  var items=_facCache.ranking||[];
+  var c=facDispose('fac-chart-ranking','ranking'); if(!c)return;
+  var names=items.map(function(i){return i.factor_name;}).reverse();
+  var vals=items.map(function(i){return Number(i.contribution_pct||0);}).reverse();
+  var colors=items.map(function(i){return i.color||'#f97316';}).reverse();
+  c.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:function(p){var x=p[0];return x.name+'<br/>贡献度：'+Number(x.value).toFixed(2)+'%';}},grid:{top:10,bottom:20,left:100,right:20},xAxis:{type:'value',axisLabel:{color:'#666'},splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}}},yAxis:{type:'category',data:names,axisLabel:{color:'#666',fontSize:12}},series:[{type:'bar',data:vals,barMaxWidth:24,itemStyle:{borderRadius:[0,6,6,0],color:function(p){return colors[p.dataIndex];}},label:{show:true,position:'right',formatter:'{c}%'}}]});
+}
+function facRenderMechanism(){
+  if(!_facCache)return;
+  var wrap=document.getElementById('fac-mechanism'); if(!wrap)return;
+  var items=_facCache.mechanism||[];
+  wrap.innerHTML=items.map(function(item){
+    return '<div style="border:1px solid var(--border-color);border-radius:16px;padding:16px;background:rgba(0,0,0,.02);">'
+      +'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">'
+      +'<div style="display:flex;align-items:center;gap:10px;"><span style="width:10px;height:10px;border-radius:50%;display:inline-block;background:'+item.color+';"></span><span style="font-size:15px;font-weight:800;">'+item.factor_name+'</span></div>'
+      +'<span style="font-size:11px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.65);border:1px solid var(--border-color);">'+item.dimension+'</span></div>'
+      +'<div style="font-size:13px;line-height:1.75;opacity:.8;margin-bottom:10px;">'+item.how+'</div>'
+      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">'
+      +'<div style="padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.6);border:1px solid var(--border-color);"><div style="font-size:11px;opacity:.5;margin-bottom:4px;">影响维度指标</div><div style="font-size:13px;font-weight:700;">'+item.metric+'</div></div>'
+      +'<div style="padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.6);border:1px solid var(--border-color);"><div style="font-size:11px;opacity:.5;margin-bottom:4px;">主要影响结果</div><div style="font-size:13px;font-weight:700;">'+item.impact+'</div></div>'
+      +'</div>'
+      +'<div style="margin-top:10px;font-size:12px;opacity:.6;">当前贡献估计：'+facPct(item.score)+'</div>'
+      +'</div>';
+  }).join('');
+}
+function facRenderScatter(){
+  if(!_facCache)return;
+  var data=(_facCache.linkage&&_facCache.linkage.scatter)||[];
+  var c=facDispose('fac-chart-scatter','scatter'); if(!c)return;
+  c.setOption({backgroundColor:'transparent',tooltip:{formatter:function(p){return p.data[4]+'<br/>'+facName(p.data[3])+'<br/>平均使用量：'+p.data[0]+'<br/>平均排放：'+p.data[1]+'<br/>记录数：'+p.data[2];}},xAxis:{name:'平均使用量',nameTextStyle:{color:'#666'},axisLine:{lineStyle:{color:'#ddd'}},splitLine:{show:false}},yAxis:{name:'平均碳排(kg)',nameTextStyle:{color:'#666'},splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}}},series:[{type:'scatter',data:data,symbolSize:function(d){return Math.max(10,Math.min(30,d[2]));},itemStyle:{color:'#f97316',opacity:0.75}}]});
+}
+function facRenderService(){
+  if(!_facCache)return;
+  var items=(_facCache.linkage&&_facCache.linkage.service_breakdown)||[];
+  var c=facDispose('fac-chart-service','service'); if(!c)return;
+  c.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:function(ps){var p=ps[0],idx=ps[0].dataIndex,src=items.slice().reverse()[idx];return facName(src.name)+'<br/>排放：'+Number(src.emission||0).toFixed(2)+' kg';}},grid:{top:10,bottom:20,left:100,right:20},xAxis:{type:'value',splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}}},yAxis:{type:'category',data:items.map(function(i){return facName(i.name);}).reverse(),axisLabel:{color:'#666'}},series:[{type:'bar',data:items.map(function(i){return Number(i.emission||0);}).reverse(),barMaxWidth:22,itemStyle:{borderRadius:[0,6,6,0],color:'#8b5cf6'},label:{show:true,position:'right',formatter:function(p){return p.value.toFixed(1)+' kg';}}}]});
+}
+function facRenderBubble(){
+  if(!_facCache)return;
+  var items=(_facCache.linkage&&_facCache.linkage.service_breakdown)||[];
+  var c=facDispose('fac-chart-bubble','bubble'); if(!c)return;
+  var data=items.map(function(i){return [Number(i.usage||0),Number(i.intensity||0),Number(i.emission||0),i.name];});
+  var maxEmission=data.length?Math.max.apply(null,data.map(function(d){return d[2]||0;})):1;
+  var avgUsage=data.length?data.reduce(function(s,d){return s+d[0];},0)/data.length:0;
+  var avgIntensity=data.length?data.reduce(function(s,d){return s+d[1];},0)/data.length:0;
+  function quadColor(d){
+    var highUsage=d[0]>=avgUsage, highIntensity=d[1]>=avgIntensity;
+    if(highUsage&&highIntensity)return '#ef4444';
+    if(!highUsage&&highIntensity)return '#f59e0b';
+    if(highUsage&&!highIntensity)return '#10b981';
+    return '#60a5fa';
+  }
+  c.setOption({
+    backgroundColor:'transparent',
+    tooltip:{formatter:function(p){
+      var d=p.data,zone=d[0]>=avgUsage?(d[1]>=avgIntensity?'高使用量 / 高强度（优先优化区）':'高使用量 / 低强度（规模控制区）'):(d[1]>=avgIntensity?'低使用量 / 高强度（能效关注区）':'低使用量 / 低强度（低优先区）');
+      return facName(d[3])+'<br/>服务总使用量：'+d[0].toFixed(2)+'<br/>单位服务碳强度：'+d[1].toFixed(4)+' kg/unit<br/>服务总碳排放：'+d[2].toFixed(2)+' kg<br/>象限：'+zone;
+    }},
+    grid:{top:34,bottom:45,left:65,right:20},
+    xAxis:{type:'value',name:'服务总使用量',nameTextStyle:{color:'#666'},axisLine:{lineStyle:{color:'#ddd'}},splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}}},
+    yAxis:{type:'value',name:'单位服务碳强度',nameTextStyle:{color:'#666'},axisLine:{lineStyle:{color:'#ddd'}},splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}}},
+    graphic:[
+      {type:'text',left:'66%',top:'12%',style:{text:'优先优化区',fill:'#ef4444',font:'bold 12px sans-serif'}},
+      {type:'text',left:'16%',top:'12%',style:{text:'能效关注区',fill:'#f59e0b',font:'bold 12px sans-serif'}},
+      {type:'text',left:'66%',top:'76%',style:{text:'规模控制区',fill:'#10b981',font:'bold 12px sans-serif'}},
+      {type:'text',left:'16%',top:'76%',style:{text:'低优先区',fill:'#60a5fa',font:'bold 12px sans-serif'}}
+    ],
+    series:[{
+      type:'scatter',
+      data:data,
+      symbolSize:function(d){return Math.max(18,Math.min(58,(d[2]/(maxEmission||1))*50));},
+      label:{show:true,formatter:function(p){return facName(p.data[3]);},position:'top',color:'#334155',fontSize:11},
+      markLine:{silent:true,symbol:'none',lineStyle:{type:'dashed',width:1.5,color:'#94a3b8'},label:{show:true,color:'#64748b',formatter:function(p){return p.name==='usage_avg'?'平均使用量':'平均碳强度';}},data:[{name:'usage_avg',xAxis:avgUsage},{name:'intensity_avg',yAxis:avgIntensity}]},
+      itemStyle:{color:function(p){return quadColor(p.data);},opacity:0.72,shadowBlur:16,shadowColor:'rgba(15,23,42,0.18)'}
+    }]
+  });
+}
+function facRenderRegion(){
+  if(!_facCache)return;
+  var items=(_facCache.linkage&&_facCache.linkage.region_breakdown)||[];
+  var c=facDispose('fac-chart-region','region'); if(!c)return;
+  c.setOption({backgroundColor:'transparent',tooltip:{trigger:'item',formatter:function(p){return facRegion(p.name)+'<br/>排放：'+p.value+' kg';}},legend:{bottom:0,textStyle:{color:'#666',fontSize:10}},series:[{type:'pie',radius:['38%','70%'],data:items.map(function(i){return{name:facRegion(i.name),value:Number(i.emission||0)};}),itemStyle:{borderRadius:6,borderColor:'#fff',borderWidth:2},label:{formatter:'{b}\n{d}%'}}]});
+}
+function facRenderProject(){
+  if(!_facCache)return;
+  var items=(_facCache.linkage&&_facCache.linkage.project_breakdown)||[];
+  var c=facDispose('fac-chart-project','project'); if(!c)return;
+  c.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:function(ps){var p=ps[0],src=items[p.dataIndex];return facProject(src.name)+'<br/>排放：'+Number(src.emission||0).toFixed(2)+' kg';}},grid:{top:20,bottom:45,left:50,right:20},xAxis:{type:'category',data:items.map(function(i){return facProject(i.name);}),axisLabel:{color:'#666',rotate:25}},yAxis:{type:'value',splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}}},series:[{type:'bar',data:items.map(function(i){return Number(i.emission||0);}),barMaxWidth:28,itemStyle:{color:'#ec4899',borderRadius:[6,6,0,0]}}]});
+}
+function facRenderTrend(){
+  if(!_facCache)return;
+  var items=(_facCache.linkage&&_facCache.linkage.monthly_trend)||[];
+  var c=facDispose('fac-chart-trend','trend'); if(!c)return;
+  c.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis'},grid:{top:20,bottom:30,left:55,right:20},xAxis:{type:'category',data:items.map(function(i){return i.month;}),axisLabel:{color:'#666'}},yAxis:{type:'value',name:'kg',splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}}},series:[{type:'line',data:items.map(function(i){return Number(i.emission||0);}),smooth:true,lineStyle:{color:'#10b981',width:3},areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:'rgba(16,185,129,.25)'},{offset:1,color:'rgba(16,185,129,0)'}]}}}]});
+}
+
+// INIT
+document.addEventListener('DOMContentLoaded',function(){
+  var t=localStorage.getItem('theme')||'light';
+  document.documentElement.setAttribute('data-theme',t);
+  document.getElementById('theme-icon').className=t==='dark'?'ph ph-sun':'ph ph-moon';
+  initUser();
+  loadContent('dashboard');
+});
+</script></body></html>

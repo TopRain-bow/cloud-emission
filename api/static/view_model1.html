@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>模型1：低碳配置推荐</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap');
+    :root { --line: rgba(45,212,191,.24); --panel: linear-gradient(160deg, rgba(6,22,34,.88), rgba(8,34,50,.78)); --text:#dff7f4; --muted:#8fb7c4; }
+    body { margin:0; color:var(--text); min-height:100vh; font-family:"Lexend","Noto Sans SC",system-ui,sans-serif;
+      background:radial-gradient(circle at 8% 0%,rgba(34,211,238,.22),transparent 36%),radial-gradient(circle at 95% 8%,rgba(20,184,166,.24),transparent 34%),radial-gradient(circle at 70% 100%,rgba(6,182,212,.16),transparent 32%),linear-gradient(136deg,#02070f 0%,#031322 44%,#072a3b 100%); }
+    .glass { background:var(--panel); border:1px solid var(--line); box-shadow:0 18px 48px rgba(2,8,20,.42), inset 0 1px 0 rgba(255,255,255,.05); backdrop-filter:blur(20px); }
+    .pill { border:1px solid var(--line); background:rgba(8,33,47,.62); box-shadow:inset 0 1px 0 rgba(255,255,255,.05); }
+    .label { color:var(--muted); font-size:12px; margin-bottom:6px; display:block; }
+    .tag { display:inline-flex; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; }
+    .g { background:rgba(20,184,166,.16); color:#7df2de; } .o { background:rgba(34,211,238,.16); color:#9be9ff; }
+    .b { background:rgba(56,189,248,.18); color:#7dd3fc; } .p { background:rgba(13,148,136,.2); color:#87f8e8; }
+    table { width:100%; border-collapse:collapse; min-width:1500px; }
+    th,td { padding:8px 8px; border-bottom:1px solid var(--line); text-align:left; font-size:12px; writing-mode:horizontal-tb; }
+    th { color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.08em; white-space:nowrap; }
+    td { white-space:nowrap; }
+    td:last-child { white-space:normal; min-width:220px; line-height:1.35; }
+    input,select { width:100%; padding:11px 12px; border-radius:12px; background:rgba(3,20,31,.8); border:1px solid var(--line); color:var(--text); transition:border-color .2s, box-shadow .2s, transform .2s; }
+    input:focus,select:focus { outline:none; border-color:rgba(34,211,238,.65); box-shadow:0 0 0 3px rgba(34,211,238,.15); transform:translateY(-1px); }
+    .btn { padding:11px 14px; border-radius:12px; font-weight:800; cursor:pointer; transition:transform .2s ease, filter .2s ease; }
+    .btn:hover { transform:translateY(-1px); filter:brightness(1.06); }
+    .btn-primary { background:linear-gradient(135deg,#0ea5a4,#0891b2); color:#ecfeff; box-shadow:0 10px 24px rgba(6,182,212,.32); border:1px solid rgba(103,232,249,.32); }
+    .btn-ghost { border:1px solid var(--line); background:rgba(6,28,41,.72); color:#cffafe; }
+    .result-row { cursor:pointer; transition:background .2s ease, transform .2s ease; }
+    .result-row:hover { background:rgba(14,165,164,.08); }
+    .result-row.active { background:rgba(8,145,178,.16); }
+    .detail-kv { display:grid; grid-template-columns:120px 1fr; gap:10px; align-items:start; }
+    .detail-kv + .detail-kv { margin-top:10px; }
+  </style>
+</head>
+<body>
+<div class="max-w-[96rem] mx-auto px-6 py-8">
+  <div class="flex items-center justify-between gap-4 mb-8">
+    <div>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full pill text-xs mb-3">在线推理模式</div>
+      <h1 class="text-3xl font-black tracking-tight">模型1：智能云服务低碳配置推荐</h1>
+      <p class="text-sm mt-2" style="color:var(--muted)">输入负载参数，实时生成低碳低成本推荐。</p>
+    </div>
+    <div class="flex gap-3">
+      <button onclick="loadOverview()" class="btn btn-ghost text-sm">刷新状态</button>
+      <a href="/admin" class="btn text-sm" style="background:linear-gradient(135deg,#06b6d4,#0d9488);color:#ecfeff;border:1px solid rgba(45,212,191,.35)">返回后台</a>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+    <div class="xl:col-span-3">
+      <div class="glass rounded-3xl p-6 sticky top-6">
+        <div class="flex items-center justify-between mb-5">
+          <h2 class="text-lg font-bold">推荐输入</h2>
+          <span id="model-status-pill" class="tag b">加载中</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-4">
+          <div><label class="label">CPU 使用率</label><input id="cpu_usage" type="number" step="0.1"></div>
+          <div><label class="label">内存使用率</label><input id="memory_usage" type="number" step="0.1"></div>
+          <div><label class="label">网络流量</label><input id="network_traffic" type="number" step="0.1"></div>
+          <div><label class="label">执行时长（小时）</label><input id="execution_time" type="number" step="0.1"></div>
+          <div><label class="label">功耗估算</label><input id="power_consumption" type="number" step="0.1"></div>
+          <div><label class="label">任务优先级</label><select id="task_priority"><option value="low">低</option><option value="medium">中</option><option value="high">高</option></select></div>
+          <div><label class="label">推荐数量 Top-K</label><select id="top_k"><option>3</option><option selected>5</option><option>8</option><option>10</option></select></div>
+          <div><label class="label">区域偏好</label><select id="preferred_region"></select></div>
+          <div><label class="label">优化目标</label><select id="optimize_target"><option value="balanced">平衡优先</option><option value="cost">成本优先</option><option value="carbon">低碳优先</option></select></div>
+          <div><label class="label">允许调度迁移</label><select id="allow_schedule_shift"><option value="true">是</option><option value="false">否</option></select></div>
+        </div>
+        <div class="grid grid-cols-3 gap-3 mt-6">
+          <button onclick="submitRecommend()" id="submit-btn" class="btn btn-primary col-span-2">开始推荐</button>
+          <button onclick="fillDefaultForm()" class="btn btn-ghost">示例</button>
+        </div>
+        <div id="form-msg" class="text-xs mt-4" style="color:var(--muted)"></div>
+      </div>
+    </div>
+
+    <div class="xl:col-span-9 space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4" id="summary-cards"></div>
+      <div class="glass rounded-3xl p-6">
+        <div class="flex items-center justify-between mb-4"><h3 class="text-lg font-bold">Top-K 推荐结果</h3><span id="inference-badge" class="tag p">等待推荐</span></div>
+        <div class="overflow-auto"><table class="mono"><thead><tr><th>排名</th><th>实例</th><th>区域</th><th>vCPU</th><th>内存</th><th>价格</th><th>碳排</th><th>得分</th></tr></thead><tbody id="recommend-table"><tr><td colspan="8" class="text-center py-8" style="color:var(--muted)">尚未生成推荐结果</td></tr></tbody></table></div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="glass rounded-3xl p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-bold">推荐详情</h3>
+            <span class="text-xs" style="color:var(--muted)">点击上方任一推荐查看解释</span>
+          </div>
+          <div id="recommend-detail" class="space-y-4 text-sm text-slate-300"><div class="pill rounded-2xl p-4">等待推荐结果...</div></div>
+        </div>
+        <div class="glass rounded-3xl p-6"><h3 class="text-lg font-bold mb-4">区域优先级</h3><div id="region-priority" class="space-y-3 text-sm text-slate-300">等待推荐结果...</div></div>
+      </div>
+      <div class="glass rounded-3xl p-6"><h3 class="text-lg font-bold mb-4">推荐解释</h3><div id="explanations" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-slate-300"><div class="pill rounded-2xl p-4">等待推荐结果...</div></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let DEFAULT_FORM = null;
+let CURRENT_RECOMMENDATIONS = [];
+const card = (t,v,c) => `<div class="glass rounded-3xl p-5"><div class="text-xs mb-2" style="color:var(--muted)">${t}</div><div class="text-2xl font-black ${c}">${v}</div></div>`;
+const safeNum = (id, d) => { const v = Number(document.getElementById(id).value); return Number.isFinite(v) ? v : d; };
+
+function fillForm(data){
+  Object.keys(data).forEach(k => {
+    const el=document.getElementById(k);
+    if(!el) return;
+    if (k === 'preferred_region') return;
+    el.value = typeof data[k]==='boolean' ? String(data[k]) : (data[k] ?? '');
+  });
+}
+function fillDefaultForm(){
+  if(!DEFAULT_FORM) return;
+  const regionSelect = document.getElementById('preferred_region');
+  const options = Array.isArray(DEFAULT_FORM.region_options) ? DEFAULT_FORM.region_options : [];
+  regionSelect.innerHTML = ['<option value="">不限区域（全局推荐）</option>', ...options.map(r => `<option value="${r}">${r}</option>`)].join('');
+  fillForm(DEFAULT_FORM);
+  regionSelect.value = DEFAULT_FORM.preferred_region || '';
+}
+
+async function loadOverview(){
+  const { data: formData } = await axios.get('/api/model1/default-form');
+  DEFAULT_FORM = formData || {};
+  fillDefaultForm();
+
+  const pill = document.getElementById('model-status-pill');
+  pill.className = 'tag g';
+  pill.textContent = '推荐服务已就绪';
+}
+
+async function submitRecommend(){
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true; btn.textContent = '推荐中...';
+  document.getElementById('form-msg').textContent = '模型正在执行推荐，请稍候。';
+  try {
+    const payload = {
+      cpu_usage: safeNum('cpu_usage', 65),
+      memory_usage: safeNum('memory_usage', 60),
+      network_traffic: safeNum('network_traffic', 30),
+      execution_time: safeNum('execution_time', 4),
+      power_consumption: safeNum('power_consumption', 1.5),
+      task_priority: document.getElementById('task_priority').value || 'medium',
+      top_k: Math.max(1, Math.min(10, Math.floor(safeNum('top_k', 5)))),
+      preferred_region: (document.getElementById('preferred_region').value || '').trim(),
+      allow_schedule_shift: document.getElementById('allow_schedule_shift').value === 'true',
+      optimize_target: document.getElementById('optimize_target').value || 'balanced'
+    };
+    const { data } = await axios.post('/api/model1/recommend', payload);
+    renderRecommend(data || {});
+    document.getElementById('form-msg').textContent = '推荐完成，可继续修改参数重新推理。';
+  } catch (e) {
+    document.getElementById('form-msg').textContent = '推荐失败：' + (e.response?.data?.detail || e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '开始推荐';
+  }
+}
+
+function renderSummaryCards(summary, item){
+  const selected = item || {};
+  document.getElementById('summary-cards').innerHTML = [
+    card('最优实例', selected.instance_type || summary.best_instance_type || '-', 'text-cyan-300'),
+    card('推荐区域', selected.region || summary.best_region || '-', 'text-sky-300'),
+    card('成本下降', `${Number(selected.price_reduction_vs_avg_pct ?? summary.price_reduction_pct ?? 0).toFixed(2)}%`, 'text-emerald-300'),
+    card('碳排下降', `${Number(selected.emission_reduction_vs_avg_pct ?? summary.emission_reduction_pct ?? 0).toFixed(2)}%`, 'text-teal-300')
+  ].join('');
+}
+
+function renderRecommend(data){
+  const s = data.summary || {}, rows = data.recommendations || [];
+  CURRENT_RECOMMENDATIONS = rows;
+  document.getElementById('inference-badge').textContent = s.inference_mode==='model' ? '模型在线推理' : '启发式降级';
+  renderSummaryCards(s, rows[0]);
+  document.getElementById('recommend-table').innerHTML = rows.length ? rows.map(r => {
+    return `<tr class="result-row" data-rank="${r.rank}" onclick="showRecommendDetail(${r.rank})"><td>#${r.rank}</td><td class="font-bold">${r.instance_type}</td><td>${r.region}</td><td>${r.vcpu}</td><td>${r.memory_gb} GB</td><td>$${r.price_usd_per_hour}</td><td>${r.est_emission}</td><td>${r.pred_score}</td></tr>`;
+  }).join('') : '<tr><td colspan="8" class="text-center py-8" style="color:var(--muted)">暂无推荐结果</td></tr>';
+  if (rows.length) showRecommendDetail(rows[0].rank);
+  else document.getElementById('recommend-detail').innerHTML = '<div class="pill rounded-2xl p-4">暂无推荐详情</div>';
+  const rp = data.region_priority || [];
+  document.getElementById('region-priority').innerHTML = rp.length ? rp.map(i => `<div class="pill rounded-2xl p-4 flex items-center justify-between"><div><div class="font-bold">${i.region}</div><div class="text-xs mt-1" style="color:var(--muted)">区域优先级第 ${i.priority_rank} 位</div></div><div class="text-lg font-black text-cyan-300">${i.pred_score}</div></div>`).join('') : '暂无区域优先级结果';
+  const ex = data.explanations || [];
+  document.getElementById('explanations').innerHTML = ex.length ? ex.map(x => `<div class="pill rounded-2xl p-4">${x}</div>`).join('') : '<div class="pill rounded-2xl p-4">暂无解释信息</div>';
+}
+
+function showRecommendDetail(rank){
+  const item = CURRENT_RECOMMENDATIONS.find(x => Number(x.rank) === Number(rank));
+  const rows = Array.from(document.querySelectorAll('#recommend-table .result-row'));
+  rows.forEach(row => row.classList.toggle('active', Number(row.dataset.rank) === Number(rank)));
+  if(!item){
+    document.getElementById('recommend-detail').innerHTML = '<div class="pill rounded-2xl p-4">暂无推荐详情</div>';
+    return;
+  }
+  renderSummaryCards({}, item);
+  const localHours = Array.isArray(item.recommended_schedule_hours_local) ? item.recommended_schedule_hours_local.join('、') : (item.recommended_schedule_hours_local || '-');
+  const utcHours = Array.isArray(item.recommended_schedule_hours_utc) ? item.recommended_schedule_hours_utc.join('、') : (item.recommended_schedule_hours_utc || '-');
+  const reasonText = item.reason_text || '综合成本、碳排与资源匹配表现均衡，适合作为稳健选择。';
+  document.getElementById('recommend-detail').innerHTML = `
+    <div class="pill rounded-2xl p-4">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <div class="text-xs mb-2" style="color:var(--muted)">当前选中推荐</div>
+          <div class="text-xl font-black text-cyan-300">#${item.rank} ${item.instance_type}</div>
+          <div class="text-sm mt-1" style="color:var(--muted)">${item.region}</div>
+        </div>
+        <div class="tag p">得分 ${item.pred_score}</div>
+      </div>
+    </div>
+    <div class="pill rounded-2xl p-4 space-y-3">
+      <div class="detail-kv"><div style="color:var(--muted)">推荐解释</div><div>${reasonText}</div></div>
+      <div class="detail-kv"><div style="color:var(--muted)">资源规格</div><div>${item.vcpu} vCPU / ${item.memory_gb} GB</div></div>
+      <div class="detail-kv"><div style="color:var(--muted)">价格与碳排</div><div>$${item.price_usd_per_hour} / ${item.est_emission}</div></div>
+      <div class="detail-kv"><div style="color:var(--muted)">推荐时段</div><div>本地 ${localHours}<br><span class="text-xs" style="color:var(--muted)">UTC ${utcHours}</span></div></div>
+      <div class="detail-kv"><div style="color:var(--muted)">调度建议</div><div>${item.schedule_strategy_label || '建议在低碳低价时段执行'}</div></div>
+    </div>`;
+}
+
+loadOverview();
+</script>
+</body>
+</html>

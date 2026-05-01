@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>碳排可视化大屏 - Carbon OS</title>
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;background:#010a1e;font-family:'Microsoft YaHei','PingFang SC',sans-serif;}
+body{display:flex;flex-direction:column;}
+
+/* Grid background */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;
+  background-image:linear-gradient(rgba(0,180,255,.04) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,180,255,.04) 1px,transparent 1px);
+  background-size:48px 48px;pointer-events:none;
+}
+body::after{
+  content:'';position:fixed;inset:0;z-index:0;
+  background:radial-gradient(ellipse 90% 55% at 50% 0%,rgba(0,50,150,.4) 0%,transparent 70%),
+    radial-gradient(ellipse 40% 40% at 85% 80%,rgba(80,0,180,.15) 0%,transparent 60%),
+    radial-gradient(ellipse 40% 40% at 15% 70%,rgba(0,100,180,.15) 0%,transparent 60%);
+  pointer-events:none;
+}
+body>*{position:relative;z-index:1;}
+
+/* Scanline */
+.scanline{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,20,.05) 2px,rgba(0,0,20,.05) 4px);}
+
+/* ── HEADER ── */
+#hdr{
+  height:60px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+  padding:0 18px;
+  background:linear-gradient(90deg,rgba(0,20,60,.95),rgba(0,8,30,.98),rgba(0,20,60,.95));
+  border-bottom:1px solid rgba(0,195,255,.28);position:relative;overflow:hidden;
+}
+#hdr::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent 0%,#00c3ff 20%,#0055ff 40%,#00ff99 60%,#00c3ff 80%,transparent 100%);
+  background-size:200% 100%;animation:hdrline 5s linear infinite;
+}
+@keyframes hdrline{0%{background-position:100% 0}100%{background-position:-100% 0}}
+
+.hdr-brand{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.hdr-brand-icon{
+  width:38px;height:38px;border-radius:9px;flex-shrink:0;
+  background:linear-gradient(135deg,#0044cc,#00c3ff);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 14px rgba(0,195,255,.45),0 0 4px rgba(0,195,255,.6) inset;
+}
+.hdr-brand-text{
+  font-size:20px;font-weight:800;letter-spacing:.06em;
+  background:linear-gradient(90deg,#60b8ff,#00c3ff);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hdr-brand-sub{font-size:9px;color:rgba(0,195,255,.5);letter-spacing:.1em;margin-top:1px;}
+
+.hdr-center-title{
+  font-size:20px;font-weight:700;letter-spacing:.2em;color:#ddeeff;
+  text-shadow:0 0 24px rgba(0,195,255,.7),0 0 8px rgba(0,195,255,.4);
+  text-align:center;
+}
+.hdr-center-sub{font-size:9px;color:rgba(0,195,255,.45);letter-spacing:.14em;text-align:center;margin-top:3px;}
+
+.hdr-right{display:flex;align-items:center;gap:14px;flex-shrink:0;}
+.hdr-nav{display:flex;gap:2px;}
+.hdr-nav a{
+  font-size:11px;color:rgba(160,200,255,.65);padding:4px 11px;border-radius:12px;
+  text-decoration:none;transition:.2s;white-space:nowrap;
+}
+.hdr-nav a:hover{background:rgba(0,195,255,.14);color:#00c3ff;}
+.hdr-nav a.active{background:rgba(0,80,200,.3);color:#4dc8ff;border:1px solid rgba(0,195,255,.35);}
+
+.hdr-clock-wrap{text-align:right;}
+.hdr-time{font-family:'Courier New',monospace;font-size:14px;font-weight:600;color:#4dc8ff;letter-spacing:.06em;}
+.hdr-date{font-size:9px;color:rgba(0,195,255,.45);letter-spacing:.06em;margin-top:2px;}
+.hdr-live{display:flex;align-items:center;gap:5px;font-size:10px;color:#00ff88;margin-top:3px;}
+.dot-pulse{
+  width:6px;height:6px;border-radius:50%;background:#00ff88;
+  animation:dp 1.6s ease-out infinite;
+}
+@keyframes dp{
+  0%{box-shadow:0 0 0 0 rgba(0,255,136,.6);}
+  70%{box-shadow:0 0 0 7px rgba(0,255,136,0);}
+  100%{box-shadow:0 0 0 0 rgba(0,255,136,0);}
+}
+
+/* ── KPI ROW ── */
+#kpi-row{
+  height:76px;flex-shrink:0;
+  display:flex;gap:8px;padding:8px 18px 0;
+}
+.kpi-card{
+  flex:1;min-width:0;
+  background:rgba(0,12,40,.78);
+  border:1px solid rgba(0,195,255,.18);
+  border-radius:8px;padding:9px 14px;
+  display:flex;align-items:center;gap:11px;
+  position:relative;overflow:hidden;transition:.3s;cursor:default;
+}
+.kpi-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--kc,#00c3ff),transparent);
+}
+.kpi-card::after{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at 80% 50%,rgba(var(--kci,0,195,255),.06) 0%,transparent 65%);
+  pointer-events:none;
+}
+.kpi-card:hover{border-color:rgba(0,195,255,.4);box-shadow:0 0 20px rgba(0,195,255,.1);}
+.kpi-icon-wrap{
+  width:36px;height:36px;flex-shrink:0;border-radius:8px;
+  background:rgba(var(--kci,0,195,255),.12);
+  border:1px solid rgba(var(--kci,0,195,255),.25);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 10px rgba(var(--kci,0,195,255),.15) inset;
+}
+.kpi-body{flex:1;min-width:0;}
+.kpi-label{font-size:9px;color:rgba(120,170,230,.55);letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.kpi-val{
+  font-family:'Courier New',monospace;font-size:19px;font-weight:700;
+  color:#d8ecff;line-height:1.2;white-space:nowrap;
+}
+.kpi-unit{font-size:9px;color:rgba(120,170,230,.5);margin-left:3px;font-family:inherit;}
+.kpi-sub{font-size:9px;margin-top:2px;color:rgba(120,170,230,.45);}
+
+/* ── MAIN AREA ── */
+#main-area{
+  flex:1;min-height:0;
+  display:flex;gap:8px;padding:8px 18px;
+}
+#col-left{width:23%;display:flex;flex-direction:column;gap:8px;}
+#col-center{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;}
+#col-right{width:23%;display:flex;flex-direction:column;gap:8px;}
+
+/* ── BOTTOM ROW ── */
+#bottom-row{
+  height:188px;flex-shrink:0;
+  display:flex;gap:8px;padding:0 18px 10px;
+}
+#bottom-row>.panel{flex:1;min-width:0;}
+
+/* ── PANEL ── */
+.panel{
+  background:rgba(0,10,35,.82);
+  border:1px solid rgba(0,195,255,.16);
+  border-radius:8px;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;
+  backdrop-filter:blur(6px);
+  transition:.25s;
+}
+.panel:hover{border-color:rgba(0,195,255,.32);}
+.panel-corner{position:absolute;pointer-events:none;z-index:2;}
+.panel-corner.tl{top:0;left:0;width:14px;height:14px;
+  border-top:2px solid var(--pc,#00c3ff);border-left:2px solid var(--pc,#00c3ff);border-radius:8px 0 0 0;}
+.panel-corner.br{bottom:0;right:0;width:14px;height:14px;
+  border-bottom:2px solid var(--pc,#00c3ff);border-right:2px solid var(--pc,#00c3ff);border-radius:0 0 8px 0;}
+
+.panel-hdr{
+  flex-shrink:0;height:30px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 10px;
+  border-bottom:1px solid rgba(0,195,255,.08);
+  position:relative;z-index:3;
+}
+.panel-hdr::after{
+  content:'';position:absolute;bottom:0;left:0;width:40%;height:1px;
+  background:linear-gradient(90deg,var(--pc,#00c3ff),transparent);
+}
+.panel-title{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#90b8e0;}
+.panel-dot{
+  width:5px;height:5px;border-radius:50%;
+  background:var(--pc,#00c3ff);
+  box-shadow:0 0 6px var(--pc,#00c3ff);
+  animation:pdot 2s ease-in-out infinite;
+}
+@keyframes pdot{0%,100%{opacity:1;}50%{opacity:.4;}}
+.panel-tag{
+  font-size:8px;padding:1px 7px;border-radius:8px;
+  background:rgba(var(--ptci,0,195,255),.1);
+  border:1px solid rgba(var(--ptci,0,195,255),.2);
+  color:rgba(var(--ptci,0,195,255),.8);letter-spacing:.04em;
+  white-space:nowrap;
+}
+
+.panel-body{flex:1;min-height:0;padding:3px 5px;}
+.chart-box{width:100%;height:100%;}
+</style>
+</head>
+<body>
+
+<div class="scanline"></div>
+
+<!-- ── Header ── -->
+<header id="hdr">
+  <div class="hdr-brand">
+    <div class="hdr-brand-icon">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2">
+        <circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>
+      </svg>
+    </div>
+    <div>
+      <div class="hdr-brand-text">Carbon OS</div>
+      <div class="hdr-brand-sub">CARBON MONITORING SYSTEM</div>
+    </div>
+  </div>
+
+  <div>
+    <div class="hdr-center-title">碳排放可视化监控大屏</div>
+    <div class="hdr-center-sub">CARBON EMISSIONS VISUALIZATION · BIG DATA ANALYTICS DASHBOARD</div>
+  </div>
+
+  <div class="hdr-right">
+    <nav class="hdr-nav">
+      <a href="/">首页</a>
+      <a href="/overview">系统概述</a>
+      <a href="/features">核心功能</a>
+      <a href="/visual" class="active">可视化大屏</a>
+    </nav>
+    <div class="hdr-clock-wrap">
+      <div class="hdr-time" id="hdr-time">--:--:--</div>
+      <div class="hdr-date" id="hdr-date">----/--/--</div>
+      <div class="hdr-live"><span class="dot-pulse"></span>实时监控中</div>
+    </div>
+    <div id="nav-auth"></div>
+  </div>
+</header>
+
+<!-- ── KPI Row ── -->
+<div id="kpi-row">
+  <div class="kpi-card" style="--kc:#00c3ff;--kci:0,195,255;">
+    <div class="kpi-icon-wrap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#00c3ff" stroke-width="2.2">
+        <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+      </svg>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-label">累计碳排放量</div>
+      <div><span class="kpi-val" id="kv-total">--</span><span class="kpi-unit">kg CO₂</span></div>
+      <div class="kpi-sub" style="color:#00ff88;">↑ 实时统计</div>
+    </div>
+  </div>
+
+  <div class="kpi-card" style="--kc:#3b82f6;--kci:59,130,246;">
+    <div class="kpi-icon-wrap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.2">
+        <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
+      </svg>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-label">本月碳排放</div>
+      <div><span class="kpi-val" id="kv-month">--</span><span class="kpi-unit">kg</span></div>
+      <div class="kpi-sub">月度统计</div>
+    </div>
+  </div>
+
+  <div class="kpi-card" style="--kc:#f97316;--kci:249,115,22;">
+    <div class="kpi-icon-wrap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2.2">
+        <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-label">异常事件数</div>
+      <div><span class="kpi-val" id="kv-anomaly">--</span><span class="kpi-unit">次</span></div>
+      <div class="kpi-sub" style="color:#f97316;">需关注</div>
+    </div>
+  </div>
+
+  <div class="kpi-card" style="--kc:#22c55e;--kci:34,197,94;">
+    <div class="kpi-icon-wrap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.2">
+        <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/>
+        <polyline points="17 6 23 6 23 12"/>
+      </svg>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-label">平均碳强度</div>
+      <div><span class="kpi-val" id="kv-intensity">--</span><span class="kpi-unit">kg/unit</span></div>
+      <div class="kpi-sub">每单位排放量</div>
+    </div>
+  </div>
+
+  <div class="kpi-card" style="--kc:#a855f7;--kci:168,85,247;">
+    <div class="kpi-icon-wrap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2.2">
+        <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+      </svg>
+    </div>
+    <div class="kpi-body">
+      <div class="kpi-label">总能耗</div>
+      <div><span class="kpi-val" id="kv-energy">--</span><span class="kpi-unit">kWh</span></div>
+      <div class="kpi-sub">累计能源消耗</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Main Area ── -->
+<div id="main-area">
+
+  <!-- Left Column -->
+  <div id="col-left">
+    <!-- 区域碳排分布 — 碳排监控中心 -->
+    <div class="panel" style="flex:44;" id="p-region">
+      <div class="panel-corner tl" style="--pc:#00c3ff;"></div>
+      <div class="panel-corner br" style="--pc:#00c3ff;"></div>
+      <div class="panel-hdr" style="--pc:#00c3ff;">
+        <div class="panel-title">
+          <span class="panel-dot" style="--pc:#00c3ff;"></span>区域碳排分布
+        </div>
+        <span class="panel-tag" style="--ptci:0,195,255;">碳排监控中心</span>
+      </div>
+      <div class="panel-body"><div id="chart-region" class="chart-box"></div></div>
+    </div>
+
+    <!-- 行为模式聚类 — 模式识别与演变 -->
+    <div class="panel" style="flex:56;" id="p-cluster">
+      <div class="panel-corner tl" style="--pc:#a855f7;"></div>
+      <div class="panel-corner br" style="--pc:#a855f7;"></div>
+      <div class="panel-hdr" style="--pc:#a855f7;">
+        <div class="panel-title">
+          <span class="panel-dot" style="--pc:#a855f7;"></span>行为模式聚类
+        </div>
+        <span class="panel-tag" style="--ptci:168,85,247;">模式识别与演变</span>
+      </div>
+      <div class="panel-body"><div id="chart-cluster" class="chart-box"></div></div>
+    </div>
+  </div>
+
+  <!-- Center Column -->
+  <div id="col-center">
+    <!-- 月度碳排趋势 — 碳排监控中心 -->
+    <div class="panel" style="flex:36;" id="p-trend">
+      <div class="panel-corner tl" style="--pc:#00c3ff;"></div>
+      <div class="panel-corner br" style="--pc:#00c3ff;"></div>
+      <div class="panel-hdr" style="--pc:#00c3ff;">
+        <div class="panel-title">
+          <span class="panel-dot" style="--pc:#00c3ff;"></span>月度碳排趋势
+        </div>
+        <span class="panel-tag" style="--ptci:0,195,255;">碳排监控中心</span>
+      </div>
+      <div class="panel-body"><div id="chart-trend" class="chart-box"></div></div>
+    </div>
+
+    <!-- 碳排演变路径 — 模式识别与演变 -->
+    <div class="panel" style="flex:50;" id="p-evolution">
+      <div class="panel-corner tl" style="--pc:#a855f7;"></div>
+      <div class="panel-corner br" style="--pc:#a855f7;"></div>
+      <div class="panel-hdr" style="--pc:#a855f7;">
+        <div class="panel-title">
+          <span class="panel-dot" style="--pc:#a855f7;"></span>碳排演变路径
+        </div>
+        <span class="panel-tag" style="--ptci:168,85,247;">模式识别与演变</span>
+      </div>
+      <div class="panel-body"><div id="chart-evolution" class="chart-box"></div></div>
+    </div>
+  </div>
+
+  <!-- Right Column -->
+  <div id="col-right">
+    <!-- 异常事件分布 — 碳排监控中心 -->
+    <div class="panel" style="flex:46;" id="p-anomaly">
+      <div class="panel-corner tl" style="--pc:#f97316;"></div>
+      <div class="panel-corner br" style="--pc:#f97316;"></div>
+      <div class="panel-hdr" style="--pc:#f97316;">
+        <div class="panel-title">
+          <span class="panel-dot" style="--pc:#f97316;"></span>异常事件分布
+        </div>
+        <span class="panel-tag" style="--ptci:249,115,22;">碳排监控中心</span>
+      </div>
+      <div class="panel-body"><div id="chart-anomaly" class="chart-box"></div></div>
+    </div>
+
+    <!-- 服务类型排放玫瑰图 — 时空分布分析 -->
+    <div class="panel" style="flex:54;" id="p-rose">
+      <div class="panel-corner tl" style="--pc:#22c55e;"></div>
+      <div class="panel-corner br" style="--pc:#22c55e;"></div>
+      <div class="panel-hdr" style="--pc:#22c55e;">
+        <div class="panel-title">
+          <span class="panel-dot" style="--pc:#22c55e;"></span>服务类型排放玫瑰图
+        </div>
+        <span class="panel-tag" style="--ptci:34,197,94;">时空分布分析</span>
+      </div>
+      <div class="panel-body"><div id="chart-rose" class="chart-box"></div></div>
+    </div>
+  </div>
+
+</div><!-- end main -->
+
+<!-- ── Bottom Row ── -->
+<div id="bottom-row">
+
+  <!-- 时空分布热力图 — 时空分布分析 -->
+  <div class="panel" id="p-heatmap">
+    <div class="panel-corner tl" style="--pc:#22c55e;"></div>
+    <div class="panel-corner br" style="--pc:#22c55e;"></div>
+    <div class="panel-hdr" style="--pc:#22c55e;">
+      <div class="panel-title">
+        <span class="panel-dot" style="--pc:#22c55e;"></span>时空分布热力图
+      </div>
+      <span class="panel-tag" style="--ptci:34,197,94;">时空分布分析</span>
+    </div>
+    <div class="panel-body"><div id="chart-heatmap" class="chart-box"></div></div>
+  </div>
+
+  <!-- 排放影响因子 — 归因与优化 -->
+  <div class="panel" id="p-factor">
+    <div class="panel-corner tl" style="--pc:#eab308;"></div>
+    <div class="panel-corner br" style="--pc:#eab308;"></div>
+    <div class="panel-hdr" style="--pc:#eab308;">
+      <div class="panel-title">
+        <span class="panel-dot" style="--pc:#eab308;"></span>排放影响因子
+      </div>
+      <span class="panel-tag" style="--ptci:234,179,8;">归因与优化</span>
+    </div>
+    <div class="panel-body"><div id="chart-factor" class="chart-box"></div></div>
+  </div>
+
+  <!-- 服务区域优化矩阵 — 归因与优化 -->
+  <div class="panel" id="p-optim">
+    <div class="panel-corner tl" style="--pc:#eab308;"></div>
+    <div class="panel-corner br" style="--pc:#eab308;"></div>
+    <div class="panel-hdr" style="--pc:#eab308;">
+      <div class="panel-title">
+        <span class="panel-dot" style="--pc:#eab308;"></span>服务区域优化矩阵
+      </div>
+      <span class="panel-tag" style="--ptci:234,179,8;">归因与优化</span>
+    </div>
+    <div class="panel-body"><div id="chart-optim" class="chart-box"></div></div>
+  </div>
+
+</div><!-- end bottom -->
+
+<script>
+/* ── Clock ── */
+function tick(){
+  const n=new Date();
+  const t=n.toLocaleTimeString('zh-CN',{hour12:false});
+  const d=n.toLocaleDateString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'});
+  const wd=['日','一','二','三','四','五','六'][n.getDay()];
+  document.getElementById('hdr-time').textContent=t;
+  document.getElementById('hdr-date').textContent=d+' 周'+wd;
+}
+setInterval(tick,1000);tick();
+
+/* ── Animated counter ── */
+function animNum(el,target,dec=0,dur=1200){
+  if(!el)return;
+  const t0=performance.now();
+  function step(t){
+    const p=Math.min((t-t0)/dur,1);
+    const e=1-Math.pow(1-p,3);
+    const v=target*e;
+    el.textContent=dec>0?v.toFixed(dec):Math.round(v).toLocaleString('en-US');
+    if(p<1)requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+/* ── Chart registry ── */
+const EC={};
+function getEc(id){
+  const el=document.getElementById(id);
+  if(!el)return null;
+  if(!EC[id]){
+    EC[id]=echarts.init(el,'dark');
+    EC[id].showLoading({text:'加载中',color:'#00c3ff',textColor:'rgba(0,195,255,.5)',
+      maskColor:'rgba(0,8,24,.6)',spinnerRadius:14,lineWidth:2});
+  }
+  return EC[id];
+}
+
+/* ── Shared theme ── */
+const C={
+  cyan:'#00c3ff',blue:'#3b82f6',green:'#22c55e',purple:'#a855f7',
+  orange:'#f97316',gold:'#eab308',pink:'#ec4899',teal:'#14b8a6',
+  red:'#ef4444',lime:'#84cc16'
+};
+const PAL=[C.cyan,C.blue,C.green,C.purple,C.orange,C.gold,C.pink,C.teal,C.red,C.lime];
+const TXT='rgba(120,170,220,.7)';
+const SPLIT='rgba(0,195,255,.07)';
+const RNAME={
+  'us-central1':'美国中部','us-east1':'美国东部',
+  'europe-west1':'欧洲西部','europe-north1':'欧洲北部',
+  'asia-east1':'亚洲东部','asia-northeast1':'亚洲东北',
+  'asia-south1':'亚洲南部','me-central1':'中东中部',
+  'australia-southeast1':'澳洲东南','southamerica-east1':'南美东部'
+};
+const SVC_NAME={
+  'compute_engine':'计算引擎','gke':'容器引擎','cloud_loadbalancer':'负载均衡',
+  'bigquery':'大数据查询','genai_api':'生成式AI','pubsub':'消息队列',
+  'cloud_storage':'云存储','vertex_ai':'生成式AI(Vertex)','cloud_functions':'云函数',
+  'cloud_run':'云运行','cloud_sql':'云数据库','kubernetes_engine':'K8s引擎','networking':'网络服务'
+};
+const PROJ_NAME={
+  'proj-retail':'零售项目','proj-hr':'人力资源','proj-support':'客服支持',
+  'proj-analytics':'数据分析','proj-sales':'销售项目','proj-mlresearch':'ML研究',
+  'proj-app':'应用服务','proj-finance':'金融项目','proj-infra':'基础设施','proj-marketing':'市场营销'
+};
+const TT={backgroundColor:'rgba(0,8,28,.92)',borderColor:'rgba(0,195,255,.25)',
+  textStyle:{color:'#b8d8f8',fontSize:11},extraCssText:'border-radius:6px;'};
+
+/* ── KPIs ── */
+async function loadKPIs(){
+  try{
+    const[sr,hr,ar]=await Promise.all([
+      axios.get('/api/summary').catch(()=>({data:{}})),
+      axios.get('/api/analysis/heatmap').catch(()=>({data:{}})),
+      axios.get('/api/analysis/anomalies').catch(()=>({data:[]}))
+    ]);
+    const s=sr.data||{};
+    const h=hr.data||{};
+    const anoms=ar.data||[];
+
+    animNum(document.getElementById('kv-total'),+(s.total_emission||0),1);
+    animNum(document.getElementById('kv-energy'),+(s.total_energy||0),0);
+    animNum(document.getElementById('kv-anomaly'),Array.isArray(anoms)?anoms.length:0,0);
+
+    // last month from heatmap month_totals
+    const mt=h.month_totals||{};
+    const mkeys=Object.keys(mt).sort();
+    const lastM=mkeys.length?+(mt[mkeys[mkeys.length-1]]||0):0;
+    animNum(document.getElementById('kv-month'),lastM,1);
+
+    // avg intensity = total / regions * rough factor
+    const rt=h.region_totals||{};
+    const rvals=Object.values(rt);
+    const avg=rvals.length?(rvals.reduce((a,b)=>a+b,0)/rvals.length/1000):0;
+    animNum(document.getElementById('kv-intensity'),avg,2);
+
+  }catch(e){console.error('KPI',e);}
+}
+
+/* ── Chart 1: Region donut ── */
+async function chartRegion(){
+  const c=getEc('chart-region');if(!c)return;
+  try{
+    const r=await axios.get('/api/analysis/heatmap');
+    // region_totals 是列表，需配合 regions 数组按索引对应
+    const regKeys=r.data.regions||[];
+    const rtRaw=r.data.region_totals||[];
+    const rtList=Array.isArray(rtRaw)?rtRaw:regKeys.map(k=>rtRaw[k]||0);
+    const total=rtList.reduce((a,b)=>a+b,0)||1;
+    const nameMap={};
+    const data=regKeys.map((k,i)=>{
+      const label=RNAME[k]||k;
+      nameMap[k]=label;
+      return {name:k, value:Math.round((rtList[i]||0)*10)/10, itemStyle:{color:PAL[i%PAL.length]}};
+    });
+    c.hideLoading();
+    c.setOption({
+      backgroundColor:'transparent',
+      tooltip:{
+        ...TT,trigger:'item',
+        formatter:p=>{
+          const key=p.name;
+          const label=nameMap[key]||key;
+          const pct=p.percent!=null?p.percent.toFixed(2):((p.value/total)*100).toFixed(2);
+          return `<span style="color:${p.color};font-weight:700;font-size:13px;">${label}</span><br/>`
+            +`<span style="color:rgba(120,170,220,.55);font-size:10px;">${key}</span><br/>`
+            +`碳排放: <span style="color:#00c3ff;font-weight:600;">${(+p.value).toLocaleString()} kg</span><br/>`
+            +`占比: <span style="color:#fff;font-weight:700;">${pct}%</span>`;
+        }
+      },
+      series:[{
+        type:'pie',radius:['38%','65%'],center:['50%','52%'],data,
+        label:{show:true,formatter:p=>p.percent.toFixed(1)+'%',fontSize:9,color:TXT},
+        labelLine:{length:7,length2:5,lineStyle:{color:'rgba(0,195,255,.25)'}},
+        itemStyle:{borderRadius:4,borderWidth:1,borderColor:'rgba(0,195,255,.15)'},
+        emphasis:{scale:true,scaleSize:5,itemStyle:{shadowBlur:14,shadowColor:'rgba(0,195,255,.5)'}}
+      }]
+    });
+  }catch(e){c.hideLoading();console.error('region',e);}
+}
+
+/* ── Chart 2: Cluster radar ── */
+async function chartCluster(){
+  const c=getEc('chart-cluster');if(!c)return;
+  try{
+    const r=await axios.get('/api/analysis/clusters');
+    const rows=r.data.rows||[];
+    if(!rows.length){c.hideLoading();return;}
+
+    // API 字段: u=用量, e=碳排, c=成本, intensity=碳强度
+    // 按 label 分组聚合（同一 label 可能有多个 project_id）
+    const groups={};
+    rows.forEach(row=>{
+      const lbl=row.label||('集群'+(row.cluster??''));
+      if(!groups[lbl])groups[lbl]={u:0,e:0,c:0,intensity:0,cnt:0};
+      groups[lbl].u+=+(row.u||0);
+      groups[lbl].e+=+(row.e||0);
+      groups[lbl].c+=+(row.c||0);
+      groups[lbl].intensity+=+(row.intensity||0);
+      groups[lbl].cnt++;
+    });
+    const labels=Object.keys(groups);
+    // 取平均值用于雷达
+    const agg=labels.map(lbl=>{
+      const g=groups[lbl];
+      const n=g.cnt||1;
+      return {label:lbl,u:g.u/n,e:g.e/n,c:g.c/n,intensity:g.intensity/n};
+    });
+
+    const mu=Math.max(...agg.map(x=>x.u))||1;
+    const me=Math.max(...agg.map(x=>x.e))||1;
+    const mc=Math.max(...agg.map(x=>x.c))||1;
+    const mi=Math.max(...agg.map(x=>x.intensity))||1;
+    const LABEL_CN={'Eco (Low)':'低碳型','Balanced (Mid)':'均衡型','Heavy (High)':'高碳型'};
+    const cc=[C.green,C.cyan,C.orange];
+    c.hideLoading();
+    c.setOption({
+      backgroundColor:'transparent',
+      tooltip:{...TT,trigger:'item',
+        formatter:p=>`<span style="color:${cc[labels.indexOf(p.name)%cc.length]};font-weight:700;">${LABEL_CN[p.name]||p.name}</span><br/>`
+          +`用量: ${(+p.value[0]).toFixed(1)}<br/>碳排: ${(+p.value[1]).toFixed(1)} kg<br/>`
+          +`成本: $${(+p.value[2]).toFixed(2)}<br/>碳强度: ${(+p.value[3]).toFixed(4)}`
+      },
+      legend:{data:agg.map(x=>x.label),bottom:0,left:'center',itemWidth:10,itemHeight:5,
+        textStyle:{color:TXT,fontSize:9},
+        formatter:n=>LABEL_CN[n]||n},
+      radar:{
+        indicator:[{name:'用量',max:mu},{name:'碳排',max:me},{name:'成本',max:mc},{name:'碳强度',max:mi}],
+        center:['50%','47%'],radius:'58%',nameGap:5,
+        axisName:{color:'rgba(100,160,220,.7)',fontSize:10},
+        splitLine:{lineStyle:{color:SPLIT}},
+        splitArea:{areaStyle:{color:['rgba(0,195,255,.02)','rgba(0,195,255,.05)']}},
+        axisLine:{lineStyle:{color:'rgba(0,195,255,.12)'}}
+      },
+      series:[{type:'radar',data:agg.map((row,i)=>({
+        name:row.label,
+        value:[row.u,row.e,row.c,row.intensity],
+        lineStyle:{color:cc[i%cc.length],width:1.5},
+        itemStyle:{color:cc[i%cc.length]},
+        areaStyle:{color:cc[i%cc.length],opacity:.12}
+      }))}]
+    });
+  }catch(e){c.hideLoading();console.error('cluster',e);}
+}
+
+/* ── Chart 3: Monthly trend ── */
+async function chartTrend(){
+  const c=getEc('chart-trend');if(!c)return;
+  try{
+    const r=await axios.get('/api/trend');
+    const d=r.data;
+    let dates=[],vals=[];
+    if(Array.isArray(d)){
+      dates=d.map(x=>x.date||x.usage_date||'');
+      vals=d.map(x=>+(x.emission||x.carbon_emissions_kg||0));
+    }else{
+      dates=d.dates||d.months||[];
+      vals=d.values||d.emissions||[];
+    }
+    if(dates.length>16){dates=dates.slice(-16);vals=vals.slice(-16);}
+    c.hideLoading();
+    c.setOption({
+      backgroundColor:'transparent',
+      grid:{left:44,right:14,top:14,bottom:28},
+      tooltip:{...TT,trigger:'axis',formatter:p=>`${p[0].name}<br/><span style="color:#00c3ff;font-weight:600;">${(+p[0].value).toFixed(1)} kg</span>`},
+      xAxis:{type:'category',data:dates,
+        axisLabel:{color:TXT,fontSize:8,rotate:28,interval:'auto'},
+        axisLine:{lineStyle:{color:'rgba(0,195,255,.15)'}},axisTick:{show:false}},
+      yAxis:{type:'value',
+        axisLabel:{color:TXT,fontSize:8,formatter:v=>v>=1000?(v/1000).toFixed(0)+'K':v},
+        splitLine:{lineStyle:{color:SPLIT}},axisLine:{show:false}},
+      series:[{
+        name:'碳排放量',type:'line',data:vals,smooth:true,
+        symbol:'circle',symbolSize:4,
+        lineStyle:{color:C.cyan,width:2,shadowColor:'rgba(0,195,255,.4)',shadowBlur:8},
+        itemStyle:{color:C.cyan,borderColor:'#fff',borderWidth:1},
+        areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,
+          colorStops:[{offset:0,color:'rgba(0,195,255,.3)'},{offset:1,color:'rgba(0,195,255,.01)'}]}}
+      }]
+    });
+  }catch(e){c.hideLoading();console.error('trend',e);}
+}
+
+/* ── Chart 4: Heatmap ── */
+async function chartHeatmap(){
+  const c=getEc('chart-heatmap');if(!c)return;
+  try{
+    const r=await axios.get('/api/analysis/heatmap');
+    const d=r.data;
+    const months=d.months||[];
+    const rawRegs=d.regions||[];
+    const regions=rawRegs.map(x=>RNAME[x]||x.replace(/^(us|europe|asia|me|australia|southamerica)-/,'').slice(0,10));
+    // API 已返回 [month_idx, region_idx, value] 格式，直接使用
+    const hmRaw=d.data||[];
+    const data=hmRaw.map(item=>[item[0],item[1],Math.round(item[2]*100)/100]);
+    const max=data.reduce((m,item)=>Math.max(m,item[2]),0);
+    c.hideLoading();
+    c.setOption({
+      backgroundColor:'transparent',
+      tooltip:{...TT,position:'top',
+        formatter:p=>{
+          const reg=RNAME[rawRegs[p.value[1]]]||rawRegs[p.value[1]]||'';
+          return `${reg}<br/>${months[p.value[0]]}<br/><span style="color:#22c55e;font-weight:600;">${p.value[2]} kg/unit</span>`;
+        }},
+      grid:{left:72,right:12,top:8,bottom:30},
+      xAxis:{type:'category',data:months,
+        axisLabel:{color:TXT,fontSize:7,rotate:30},
+        axisLine:{lineStyle:{color:'rgba(0,195,255,.12)'}},axisTick:{show:false}},
+      yAxis:{type:'category',data:regions,
+        axisLabel:{color:TXT,fontSize:7},
+        axisLine:{lineStyle:{color:'rgba(0,195,255,.12)'}},axisTick:{show:false}},
+      visualMap:{min:0,max:max||1,show:false,
+        inRange:{color:['#041a0a','#00ff44','#ffee00','#ff4400']}},
+      series:[{type:'heatmap',data,
+        itemStyle:{borderRadius:2,borderWidth:1,borderColor:'rgba(0,0,0,.3)'},
+        emphasis:{itemStyle:{shadowBlur:10,shadowColor:'rgba(34,197,94,.5)'}}}]
+    });
+  }catch(e){c.hideLoading();console.error('heatmap',e);}
+}
+
+/* ── Chart 5: Anomaly scatter ── */
+async function chartAnomaly(){
+  const c=getEc('chart-anomaly');if(!c)return;
+  try{
+    const r=await axios.get('/api/analysis/anomalies');
+    const anoms=r.data||[];
+    const data=anoms.map((a,i)=>[
+      i,
+      +(a.carbon_emissions_kg||a.emission||0),
+      Math.abs(+(a.score||1)),
+      SVC_NAME[a.service]||a.service||'',
+      a.usage_date||a.date||'',
+      RNAME[a.region]||a.region||''
+    ]);
+    c.hideLoading();
+    c.setOption({
+      backgroundColor:'transparent',
+      grid:{left:38,right:12,top:10,bottom:24},
+      tooltip:{...TT,trigger:'item',formatter:p=>{
+        const d=p.data;
+        return `${d[4]}<br/>服务: <span style="color:#f97316;">${d[3]}</span><br/>区域: ${d[5]}<br/>碳排: <span style="color:#f97316;font-weight:600;">${(+d[1]).toFixed(1)} kg</span><br/>异常分: ${(+d[2]).toFixed(2)}`;
+      }},
+      xAxis:{type:'value',show:false,splitLine:{lineStyle:{color:SPLIT}}},
+      yAxis:{type:'value',name:'kg',nameTextStyle:{color:TXT,fontSize:8},
+        axisLabel:{color:TXT,fontSize:8},
+        splitLine:{lineStyle:{color:SPLIT}},axisLine:{show:false}},
+      series:[{type:'scatter',data,
+        symbolSize:d=>Math.max(6,Math.min(26,+(d[2]||1)*14)),
+        itemStyle:{color:C.orange,opacity:.82,
+          shadowBlur:10,shadowColor:'rgba(249,115,22,.45)'},
+        emphasis:{itemStyle:{opacity:1,shadowBlur:18}}}]
+    });
+  }catch(e){c.hideLoading();console.error('anomaly',e);}
+}
+
+/* ── Chart 6: Factor ranking ── */
+async function chartFactor(){
+  const c=getEc('chart-factor');if(!c)return;
+  try{
+    const r=await axios.get('/api/analysis/factors/ranking');
+    const items=(r.data.items||[]).slice(0,8);
+    const names=items.map(x=>x.factor_name||x.factor_key||'');
+    const vals=items.map(x=>+(x.contribution_pct||x.score||0));
+    c.hideLoading();
+    c.setOption({
+      backgroundColor:'transparent',
+      grid:{left:78,right:52,top:8,bottom:18},
+      tooltip:{...TT,trigger:'axis',
+        formatter:p=>`${p[0].name}<br/><span style="color:#eab308;font-weight:600;">${(+p[0].value).toFixed(1)}%</span>`},
+      xAxis:{type:'value',
+        axisLabel:{color:TXT,fontSize:8,formatter:v=>v+'%'},
+        splitLine:{lineStyle:{color:SPLIT}},axisLine:{show:false}},
+      yAxis:{type:'category',data:[...names].reverse(),
+        axisLabel:{color:TXT,fontSize:8},
+        axisLine:{lineStyle:{color:'rgba(0,195,255,.12)'}},axisTick:{show:false}},
+      series:[{type:'bar',
+        data:[...vals].reverse().map(v=>({
+          value:v,
+          itemStyle:{color:{type:'linear',x:0,y:0,x2:1,y2:0,
+            colorStops:[{offset:0,color:'rgba(234,179,8,.2)'},{offset:1,color:C.gold}]}}
+        })),
+        barMaxWidth:10,
+        label:{show:true,position:'right',formatter:v=>(+v.value).toFixed(1)+'%',color:TXT,fontSize:8},
+        emphasis:{focus:'self'}}]
+    });
+  }catch(e){c.hideLoading();console.error('factor',e);}
+}
+
+/* ── Chart 7: Service rose ── */
+async function chartRose(){
+  const c=getEc('chart-rose');if(!c)return;
+  try{
+    const r=await axios.get('/api/analysis/svc_rose');
+    const data=(r.data||[]).slice(0,9).map((x,i)=>({
+      name:SVC_NAME[x.service]||(x.service||'').replace(/_/g,' ').slice(0,10),
+      rawKey:x.service||'',
+      value:Math.round(+(x.total_kg||0)*10)/10,
+      itemStyle:{color:PAL[i%PAL.length]}
+    }));
+    c.hideLoading();
+    c.setOption({
+      backgroundColor:'transparent',
+      tooltip:{...TT,trigger:'item',
+        formatter:p=>`<span style="color:${p.color};font-weight:700;">${p.data.name}</span>`
+          +`<br/><span style="color:rgba(120,170,220,.55);font-size:10px;">${p.data.rawKey}</span>`
+          +`<br/>碳排放: <span style="color:#22c55e;font-weight:600;">${(+p.value).toLocaleString()} kg</span>`
+          +`<br/>占比: <span style="color:#fff;font-weight:700;">${p.percent.toFixed(1)}%</span>`
+      },
+      series:[{
+        type:'pie',radius:['18%','72%'],center:['50%','52%'],roseType:'area',data,
+        label:{show:true,formatter:'{b}',fontSize:8,color:TXT},
+        labelLine:{length:5,length2:4,lineStyle:{color:'rgba(0,195,255,.2)'}},
+        itemStyle:{borderRadius:3,borderWidth:1,borderColor:'rgba(0,0,0,.35)'},
+        emphasis:{itemStyle:{shadowBlur:12,shadowColor:'rgba(34,197,94,.4)'}}
+      }]
+    });
+  }catch(e){c.hideLoading();console.error('rose',e);}
+}
+
+/* ── Chart 8: Evolution path ── */
+async function chartEvolution(){
+  const c=getEc('chart-evolution');if(!c)return;
+  try{
+    const r=await axios.get('/api/evolution/path');
+    const d=r.data;
+    const timeline=d.timeline||[];
+    // data 是嵌套列表：每个季度一组，每行 [cost, emission, usage_amt, project_id, quarter]
+    const nested=d.data||[];
+    const pmap={};
+    nested.forEach(quarterRows=>{
+      (quarterRows||[]).forEach(row=>{
+        const projRaw=row[3]||'unknown';
+        const proj=PROJ_NAME[projRaw]||projRaw;
+        const quarter=row[4]||'';
+        const emission=+(row[1]||0);
+        const ti=timeline.indexOf(quarter);
+        if(!pmap[proj])pmap[proj]=new Array(timeline.length).fill(null);
+        if(ti>=0)pmap[proj][ti]=emission;
+      });
+    });
+    const projects=Object.keys(pmap).slice(0,6);
+    c.hideLoading();
+    c.setOption({
+      backgroundColor:'transparent',
+      grid:{left:36,right:10,top:10,bottom:28},
+      tooltip:{...TT,trigger:'axis'},
+      legend:{data:projects,bottom:0,left:'center',
+        textStyle:{color:TXT,fontSize:8},itemWidth:10,itemHeight:4},
+      xAxis:{type:'category',data:timeline.map(t=>(t.match(/Q\d/)||[t])[0]),
+        axisLabel:{color:TXT,fontSize:8},
+        axisLine:{lineStyle:{color:'rgba(0,195,255,.12)'}},axisTick:{show:false}},
+      yAxis:{type:'value',
+        axisLabel:{color:TXT,fontSize:8,formatter:v=>v>=1000?(v/1000).toFixed(0)+'K':v},
+        splitLine:{lineStyle:{color:SPLIT}},axisLine:{show:false}},
+      series:projects.map((proj,i)=>({
+        name:proj,type:'line',data:pmap[proj],smooth:true,symbol:'none',
+        lineStyle:{color:PAL[i%PAL.length],width:1.5},
+        itemStyle:{color:PAL[i%PAL.length]},
+        areaStyle:{opacity:.06}
+      }))
+    });
+  }catch(e){c.hideLoading();console.error('evolution',e);}
+}
+
+/* ── Chart 9: Optimization matrix ── */
+async function chartOptim(){
+  const c=getEc('chart-optim');if(!c)return;
+  try{
+    const r=await axios.get('/api/evolution/optimization');
+    const d=r.data;
+    // API 返回 em_matrix 是二维列表 [svc_idx][reg_idx]，不是嵌套对象
+    const rawSvc=d.services||[];
+    const rawReg=d.regions||[];
+    const services=rawSvc.map(s=>SVC_NAME[s]||s.replace(/_/g,' ').slice(0,10));
+    const regions=rawReg.map(x=>RNAME[x]||x.replace(/^(us|europe|asia|me|australia|southamerica)-/,'').slice(0,10));
+    const emMatrix=d.em_matrix||[];   // emMatrix[si][ri] = value | null
+    const data=[];let max=0;
+    emMatrix.forEach((row,si)=>{
+      (row||[]).forEach((v,ri)=>{
+        const val=v==null?0:Math.round(+v*10)/10;
+        if(val>max)max=val;
+        data.push([si,ri,val]);
+      });
+    });
+    c.hideLoading();
+    c.setOption({
+      backgroundColor:'transparent',
+      tooltip:{...TT,position:'top',
+        formatter:p=>{
+          const svc=rawSvc[p.value[0]]||'';
+          const reg=RNAME[rawReg[p.value[1]]]||rawReg[p.value[1]]||'';
+          return `${svc}<br/>${reg}<br/><span style="color:#eab308;font-weight:600;">${p.value[2].toLocaleString()} kg</span>`;
+        }},
+      grid:{left:72,right:10,top:8,bottom:36},
+      xAxis:{type:'category',data:services,
+        axisLabel:{color:TXT,fontSize:7,rotate:28,interval:0},
+        axisLine:{lineStyle:{color:'rgba(0,195,255,.12)'}},axisTick:{show:false}},
+      yAxis:{type:'category',data:regions,
+        axisLabel:{color:TXT,fontSize:7},
+        axisLine:{lineStyle:{color:'rgba(0,195,255,.12)'}},axisTick:{show:false}},
+      visualMap:{min:0,max:max||1,show:false,
+        inRange:{color:['#081408','#22c55e','#eab308','#ef4444']}},
+      series:[{type:'heatmap',data,
+        itemStyle:{borderRadius:2,borderWidth:1,borderColor:'rgba(0,0,0,.3)'},
+        emphasis:{itemStyle:{shadowBlur:8,shadowColor:'rgba(234,179,8,.5)'}}}]
+    });
+  }catch(e){c.hideLoading();console.error('optim',e);}
+}
+
+/* ── Auth nav ── */
+async function loadAuth(){
+  try{
+    const r=await axios.get('/api/me');
+    const el=document.getElementById('nav-auth');
+    if(el&&r.data){
+      const u=r.data.username||r.data.email||'用户';
+      el.innerHTML=`<span style="font-size:10px;color:rgba(0,195,255,.6);white-space:nowrap;">${u}</span>`;
+    }
+  }catch(e){}
+}
+
+/* ── Resize ── */
+window.addEventListener('resize',()=>{
+  Object.values(EC).forEach(c=>c&&c.resize());
+});
+
+/* ── Init ── */
+async function init(){
+  loadAuth();
+  loadKPIs();
+  await Promise.all([
+    chartRegion(),chartCluster(),
+    chartTrend(),chartHeatmap(),
+    chartAnomaly(),chartFactor(),
+    chartRose(),chartEvolution(),chartOptim()
+  ]);
+  // Resize after layout settles
+  setTimeout(()=>Object.values(EC).forEach(c=>c&&c.resize()),120);
+}
+
+init();
+setInterval(init,5*60*1000);
+</script>
+</body>
+</html>

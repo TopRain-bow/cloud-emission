@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>碳排监控中心�?- Carbon OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        :root {
+            --bg-body: #f8fafc;
+            --bg-panel: #ffffff;
+            --border-color: #e2e8f0;
+            --text-main: #1e293b;
+            --accent-color: #0ea5e9;
+        }
+        body { background-color: var(--bg-body); color: var(--text-main); font-family: 'Inter', system-ui, sans-serif; }
+        .glass-panel { background: var(--bg-panel); border: 1px solid var(--border-color); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        .btn-primary { background-color: var(--accent-color); color: white; transition: all 0.2s; }
+        .btn-primary:hover { background-color: #0284c7; }
+        .btn-toggle { background-color: #e2e8f0; color: var(--text-main); transition: all 0.2s; border: 1px solid var(--border-color); cursor: pointer; }
+        .btn-toggle.active { background-color: var(--accent-color); color: white; border-color: var(--accent-color); }
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .kpi-card { transition: transform 0.2s, box-shadow 0.2s; }
+        .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; animation: blink 2s infinite; display: inline-block; }
+                .view-switch-btn { transition: all 0.3s; border-bottom: 2px solid transparent; }
+        .view-switch-btn.active { border-bottom-color: var(--accent-color); color: var(--accent-color); }
+        .view-switch-btn:hover { color: var(--accent-color); }
+        @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-50 p-6 md:p-8">
+<div class="max-w-7xl mx-auto fade-in">
+
+    <!-- 页面标题 + 数据粒度切换 -->
+    <div class="mb-8 flex justify-between items-end">
+        <div>
+            <h1 class="text-3xl font-bold flex items-center gap-3">
+                <i class="ph-fill ph-chart-line-up text-blue-500"></i> 碳排监控中心�?
+            </h1>
+            <p class="text-gray-500 mt-1 text-sm">实时碳排放总览 · 多维趋势监控 · 预警指标追踪</p>
+            <a href="/static/index.html" style="display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:7px 18px;border-radius:20px;font-size:13px;font-weight:700;background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff;text-decoration:none;box-shadow:0 4px 12px rgba(14,165,233,.35);transition:all .25s;" onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 6px 18px rgba(14,165,233,.5)';" onmouseout="this.style.transform='';this.style.boxShadow='0 4px 12px rgba(14,165,233,.35)';">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+              切换至平台首页
+            </a>
+        </div>
+        <div class="flex items-center gap-3">
+            <!-- 数据粒度切换 -->
+            <div class="flex gap-2 bg-gray-100 p-1 rounded-lg">
+                <button onclick="setDataGranularity('daily')" id="btn-daily" class="btn-toggle active px-4 py-2 rounded text-sm font-bold">日数�?/button>
+                <button onclick="setDataGranularity('monthly')" id="btn-monthly" class="btn-toggle px-4 py-2 rounded text-sm font-bold">月数�?/button>
+                <button onclick="setDataGranularity('total')" id="btn-total" class="btn-toggle px-4 py-2 rounded text-sm font-bold">累计数据</button>
+            </div>
+            <div class="flex items-center gap-2 text-xs text-green-600 bg-green-50 border border-green-200 px-3 py-1.5 rounded-full">
+                <span class="status-dot bg-green-500"></span> 实时监控�?
+            </div>
+            <button onclick="loadDashboard()" class="btn-primary px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+                <i class="ph-bold ph-arrows-clockwise"></i> 刷新
+            </button>
+        </div>
+    
+    <!-- 视图切换�?-->
+    <div class="mb-6 flex gap-3 border-b border-gray-200 pb-4">
+        <button onclick="switchView('dashboard')" id="view-btn-dashboard" class="view-switch-btn active px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 border-b-2 border-blue-500 text-blue-600">
+            <i class="ph-fill ph-chart-bar"></i> 碳排监控中心�?        </button>
+        <button onclick="switchView('summary')" id="view-btn-summary" class="view-switch-btn px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 border-b-2 border-transparent text-gray-600 hover:text-gray-800">
+            <i class="ph-fill ph-chart-pie"></i> 数据总览
+        </button>
+    </div>
+
+    <!-- KPI 卡片 -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+        <div class="glass-panel rounded-2xl p-5 kpi-card border border-gray-200">
+            <div class="flex items-center justify-between mb-3">
+                <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center"><i class="ph-fill ph-cloud text-blue-500 text-xl"></i></div>
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600">总量</span>
+            </div>
+            <p class="text-2xl font-bold" id="kpi-total">--</p>
+            <p class="text-xs text-gray-400 mt-1">总碳排放�?(kg)</p>
+        </div>
+        <div class="glass-panel rounded-2xl p-5 kpi-card border border-gray-200">
+            <div class="flex items-center justify-between mb-3">
+                <div class="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center"><i class="ph-fill ph-calendar-blank text-orange-500 text-xl"></i></div>
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600">本月</span>
+            </div>
+            <p class="text-2xl font-bold" id="kpi-monthly">--</p>
+            <p class="text-xs text-gray-400 mt-1">本月排放�?(kg)</p>
+        </div>
+        <div class="glass-panel rounded-2xl p-5 kpi-card border border-gray-200">
+            <div class="flex items-center justify-between mb-3">
+                <div class="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center"><i class="ph-fill ph-warning text-red-500 text-xl"></i></div>
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-600">预警</span>
+            </div>
+            <p class="text-2xl font-bold" id="kpi-anomaly">--</p>
+            <p class="text-xs text-gray-400 mt-1">异常事件�?/p>
+        </div>
+        <div class="glass-panel rounded-2xl p-5 kpi-card border border-gray-200">
+            <div class="flex items-center justify-between mb-3">
+                <div class="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center"><i class="ph-fill ph-leaf text-green-500 text-xl"></i></div>
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-green-50 text-green-600">效率</span>
+            </div>
+            <p class="text-2xl font-bold" id="kpi-efficiency">--</p>
+            <p class="text-xs text-gray-400 mt-1">平均碳强�?(kg/unit)</p>
+        </div>
+    </div>
+
+    <!-- 趋势 + 区域饼图 -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+        <div class="glass-panel rounded-2xl p-6 lg:col-span-2 border border-gray-200">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-lg flex items-center gap-2"><i class="ph-fill ph-trend-up text-blue-500"></i> 月度碳排放趋�?/h3>
+                <div class="flex gap-2">
+                    <button onclick="setTrendPeriod(6)" id="btn-6m" class="text-xs px-3 py-1 rounded-full border border-blue-300 bg-blue-50 text-blue-600 font-bold">6�?/button>
+                    <button onclick="setTrendPeriod(12)" id="btn-12m" class="text-xs px-3 py-1 rounded-full border border-gray-300 text-gray-500">12�?/button>
+                </div>
+            </div>
+            <div id="chart-trend" style="height: 300px;"></div>
+        </div>
+        <div class="glass-panel rounded-2xl p-6 border border-gray-200">
+            <h3 class="font-bold text-lg flex items-center gap-2 mb-4"><i class="ph-fill ph-globe-hemisphere-west text-green-500"></i> 区域排放占比</h3>
+            <div id="chart-region-pie" style="height: 300px;"></div>
+        </div>
+    </div>
+
+    <!-- 服务排行 + 热力日历 -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="glass-panel rounded-2xl p-6 border border-gray-200">
+            <div class="flex justify-between items-center mb-1">
+                <h3 class="font-bold text-lg flex items-center gap-2"><i class="ph-fill ph-circles-three text-purple-500"></i> 季节性业务模式聚类</h3>
+                <span class="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">K-Means · 3簇</span>
+            </div>
+            <p class="text-xs text-gray-400 mb-3">按用量·碳排·成本三维聚类，识别节能型/平衡型/高碳型业务模式</p>
+            <div style="display:flex;gap:8px;height:290px;">
+                <div id="chart-cluster-eco"      style="flex:1;min-width:0;border-radius:10px;background:rgba(34,197,94,0.04);"></div>
+                <div id="chart-cluster-balanced" style="flex:1;min-width:0;border-radius:10px;background:rgba(56,189,248,0.04);"></div>
+                <div id="chart-cluster-heavy"    style="flex:1;min-width:0;border-radius:10px;background:rgba(248,113,113,0.04);"></div>
+            </div>
+        </div>
+        <div class="glass-panel rounded-2xl p-6 border border-gray-200">
+            <h3 class="font-bold text-lg flex items-center gap-2 mb-4"><i class="ph-fill ph-calendar-dots text-pink-500"></i> 月度热力分布</h3>
+            <div id="chart-heatmap" style="height: 320px;"></div>
+        </div>
+    </div>
+
+    <!-- 异常检测：散点时序图 + 明细表 -->
+    <div class="glass-panel rounded-2xl p-6 border border-gray-200">
+        <div class="flex justify-between items-center mb-2">
+            <h3 class="font-bold text-lg flex items-center gap-2 text-red-500">
+                <i class="ph-bold ph-bell-ringing"></i> 碳排异常检测
+                <span class="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full border border-red-200" id="anomaly-count">0 条</span>
+            </h3>
+            <span class="text-xs text-gray-400">Isolation Forest · 气泡大小=异常分</span>
+        </div>
+        <!-- 区域异常分布图：经纬度伪地图，气泡=异常数，颜色=最高分 -->
+        <div id="chart-anomaly-map" style="height:220px;margin-bottom:16px;border-radius:8px;background:linear-gradient(160deg,#eef2ff 0%,#f0fdf4 100%);"></div>
+        <!-- 明细表 -->
+        <div class="overflow-auto rounded-lg border border-gray-200 max-h-64">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-gray-50 sticky top-0">
+                    <tr>
+                        <th class="px-4 py-3 text-xs font-bold uppercase text-gray-500">时间</th>
+                        <th class="px-4 py-3 text-xs font-bold uppercase text-gray-500">项目</th>
+                        <th class="px-4 py-3 text-xs font-bold uppercase text-gray-500">服务</th>
+                        <th class="px-4 py-3 text-xs font-bold uppercase text-gray-500">区域</th>
+                        <th class="px-4 py-3 text-xs font-bold uppercase text-gray-500 text-right">排放(kg)</th>
+                        <th class="px-4 py-3 text-xs font-bold uppercase text-gray-500 text-right">异常分</th>
+                        <th class="px-4 py-3 text-xs font-bold uppercase text-gray-500 text-center">状态</th>
+                    </tr>
+                </thead>
+                <tbody id="anomaly-table" class="divide-y divide-gray-200">
+                    <tr><td colspan="7" class="p-8 text-center text-gray-400">加载中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+<script>
+    axios.defaults.baseURL="";
+    const charts = {};
+    let trendPeriod = 6;
+    let heatmapCache = null;
+    let dataGranularity = "daily"; // daily, monthly, total
+
+    const SERVICE_MAP = {
+        'compute_engine':'弹性计�?GCE)','gke':'容器引擎(GKE)',
+        'cloud_loadbalancer':'负载均衡','bigquery':'BigQuery',
+        'genai_api':'GenAI API','pubsub':'Pub/Sub',
+        'cloud_storage':'对象存储','vertex_ai':'Vertex AI',
+        'cloud_functions':'Cloud Functions','cloud_run':'Cloud Run',
+        'cloud_sql':'Cloud SQL','kubernetes_engine':'K8s Engine','networking':'网络传输'
+    };
+    const REGION_MAP = {
+        'us-central1':'美国中部','us-east1':'美国东部',
+        'europe-west1':'欧洲西部','europe-north1':'欧洲北部',
+        'asia-east1':'亚太东部','asia-northeast1':'亚太东北',
+        'asia-south1':'亚太南部','me-central1':'中东中部',
+        'australia-southeast1':'澳洲东南','southamerica-east1':'南美东部'
+    };
+    const PROJECT_MAP = {
+        'proj-retail': '零售分析',
+        'proj-hr': '人力资源',
+        'proj-support': '客户支持',
+        'proj-analytics': '数据分析',
+        'proj-sales': '销售运营',
+        'proj-mlresearch': 'AI研究',
+        'proj-app': '客户App',
+        'proj-finance': '财务风控',
+        'proj-infra': '云基础架构',
+        'proj-marketing': '数字营销'
+    };
+    function tS(k) { return SERVICE_MAP[k] || k; }
+    function tR(k) { return REGION_MAP[k] || k; }
+    function tP(k) { return PROJECT_MAP[k] || k; }
+
+        
+        
+    function switchView(view) {
+        if (view === 'summary') {
+            window.location.href = '/index';
+        } else {
+            // 保持在当前页�?            document.getElementById('view-btn-dashboard').classList.add('active');
+            document.getElementById('view-btn-summary').classList.remove('active');
+        }
+    }
+    function setDataGranularity(granularity) {
+        dataGranularity = granularity;
+        document.getElementById('btn-daily').classList.toggle('active', granularity==='daily');
+        document.getElementById('btn-monthly').classList.toggle('active', granularity==='monthly');
+        document.getElementById('btn-total').classList.toggle('active', granularity==='total');
+        loadDashboard();
+    }
+    function setTrendPeriod(n) {
+        trendPeriod = n;
+        document.getElementById('btn-6m').className = n===6
+            ? 'text-xs px-3 py-1 rounded-full border border-blue-300 bg-blue-50 text-blue-600 font-bold'
+            : 'text-xs px-3 py-1 rounded-full border border-gray-300 text-gray-500';
+        document.getElementById('btn-12m').className = n===12
+            ? 'text-xs px-3 py-1 rounded-full border border-blue-300 bg-blue-50 text-blue-600 font-bold'
+            : 'text-xs px-3 py-1 rounded-full border border-gray-300 text-gray-500';
+        renderTrendChart();
+    }
+
+    async function loadDashboard() {
+        await Promise.all([
+            loadKPIsAndCharts(),
+            loadAnomalies(),
+            renderServiceBar()
+        ]);
+    }
+
+    async function loadKPIsAndCharts() {
+        try {
+            const res = await axios.get('/api/analysis/heatmap');
+            heatmapCache = res.data;
+            const { month_totals = [], region_totals = [], data } = heatmapCache;
+
+            // KPI：使用真实原始 kg，不用强度值
+            const total = month_totals.reduce((s, v) => s + v, 0);
+            const monthlyTotal = month_totals.length ? month_totals[month_totals.length - 1] : 0;
+            const nonZeroCells = data.filter(d => d[2] > 0).length || 1;
+            const avgIntensity = data.reduce((s, d) => s + (d[2] || 0), 0) / nonZeroCells;
+            document.getElementById('kpi-total').textContent = total.toFixed(1);
+            document.getElementById('kpi-monthly').textContent = monthlyTotal.toFixed(1);
+            document.getElementById('kpi-efficiency').textContent = avgIntensity.toFixed(4);
+
+            renderTrendChart();
+            renderRegionPie();
+            renderHeatmap();
+        } catch(e) { console.error('KPI/Chart error', e); }
+    }
+
+    function renderTrendChart() {
+        if (!heatmapCache) return;
+        const { months, month_totals = [] } = heatmapCache;
+        const sliced = months.slice(-trendPeriod);
+        const startIdx = months.length - sliced.length;
+        // 直接用原始 kg 月度汇总，不再从强度格子累加
+        const monthTotals = sliced.map((_, mi) => month_totals[startIdx + mi] || 0);
+        if (!charts.trend) charts.trend = echarts.init(document.getElementById('chart-trend'));
+        charts.trend.setOption({
+            backgroundColor:'transparent',
+            tooltip:{trigger:'axis',backgroundColor:'rgba(255,255,255,0.95)',borderColor:'#ccc',textStyle:{color:'#333'}},
+            grid:{top:20,bottom:30,left:55,right:20},
+            xAxis:{type:'category',data:sliced,axisLine:{lineStyle:{color:'#ddd'}},axisLabel:{color:'#666',fontSize:11}},
+            yAxis:{type:'value',name:'kg',nameTextStyle:{color:'#666'},splitLine:{lineStyle:{type:'dashed',color:'#e5e7eb'}},axisLine:{lineStyle:{color:'#ddd'}}},
+            series:[{
+                type:'line',data:monthTotals,smooth:true,
+                lineStyle:{color:'#0ea5e9',width:3},
+                itemStyle:{color:'#0ea5e9'},
+                areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:'rgba(14,165,233,0.25)'},{offset:1,color:'rgba(14,165,233,0)'}]}}
+            }]
+        });
+    }
+
+    function renderRegionPie() {
+        if (!heatmapCache) return;
+        const { regions, region_totals = [] } = heatmapCache;
+        // 直接用原始 kg 区域汇总，不再从强度格子累加
+        const regionTotals = regions.map((r, ri) => ({
+            name: tR(r),
+            value: region_totals[ri] || 0
+        })).filter(r => r.value > 0);
+        if (!charts.pie) charts.pie = echarts.init(document.getElementById('chart-region-pie'));
+        charts.pie.setOption({
+            backgroundColor:'transparent',
+            tooltip:{trigger:'item',backgroundColor:'rgba(255,255,255,0.95)',borderColor:'#ccc',textStyle:{color:'#333'},formatter:'{b}<br/>{c} kg ({d}%)'},
+            legend:{orient:'vertical',right:0,top:'center',textStyle:{color:'#666',fontSize:11}},
+            series:[{
+                type:'pie',radius:['40%','70%'],center:['38%','50%'],
+                label:{show:false},
+                data:regionTotals,
+                itemStyle:{borderRadius:4,borderColor:'#fff',borderWidth:2}
+            }]
+        });
+    }
+
+    function renderHeatmap() {
+        if (!heatmapCache) return;
+        const { months, regions, data } = heatmapCache;
+        if (!charts.heatmap) charts.heatmap = echarts.init(document.getElementById('chart-heatmap'));
+        charts.heatmap.setOption({
+            backgroundColor:'transparent',
+            tooltip:{position:'top',backgroundColor:'rgba(255,255,255,0.95)',borderColor:'#ccc',textStyle:{color:'#333'}},
+            grid:{height:'65%',top:'12%',left:'18%',right:'5%'},
+            xAxis:{type:'category',data:months,splitArea:{show:true},axisLabel:{color:'#666',fontSize:10,rotate:30}},
+            yAxis:{type:'category',data:regions.map(tR),splitArea:{show:true},axisLabel:{color:'#666',fontSize:10}},
+            visualMap:{min:0,max:0.5,calculable:true,orient:'horizontal',left:'center',bottom:0,
+                inRange:{color:['#e5e7eb','#93c5fd','#ef4444']},textStyle:{color:'#666'}},
+            series:[{type:'heatmap',data:data,label:{show:false},emphasis:{itemStyle:{shadowBlur:10,shadowColor:'rgba(0,0,0,0.1)'}}}]
+        });
+    }
+
+    async function renderServiceBar() {
+        try {
+            const res = await axios.get('/api/analysis/clusters');
+            const rows = res.data || [];
+            if (!rows.length) return;
+
+            // 按 label 分三组，计算各维度均值（归一化到 0-100）
+            const groups = {};
+            rows.forEach(r => { (groups[r.label] = groups[r.label] || []).push(r); });
+
+            const maxU = Math.max(...rows.map(r => r.u || 0)) || 1;
+            const maxE = Math.max(...rows.map(r => r.e || 0)) || 1;
+            const maxC = Math.max(...rows.map(r => r.c || 0)) || 1;
+
+            const CLUSTER_CFG = [
+                { key: 'Eco (Low)',      label: '节能型',  color: '#22c55e', chartKey: 'clusterEco',      id: 'chart-cluster-eco' },
+                { key: 'Balanced (Mid)', label: '平衡型',  color: '#38bdf8', chartKey: 'clusterBalanced', id: 'chart-cluster-balanced' },
+                { key: 'Heavy (High)',   label: '高碳型',  color: '#f87171', chartKey: 'clusterHeavy',    id: 'chart-cluster-heavy' },
+            ];
+
+            CLUSTER_CFG.forEach(cfg => {
+                const grp = groups[cfg.key] || [];
+                const n   = grp.length;
+                const avgU = n ? grp.reduce((s,r)=>s+(r.u||0),0)/n : 0;
+                const avgE = n ? grp.reduce((s,r)=>s+(r.e||0),0)/n : 0;
+                const avgC = n ? grp.reduce((s,r)=>s+(r.c||0),0)/n : 0;
+
+                if (!charts[cfg.chartKey])
+                    charts[cfg.chartKey] = echarts.init(document.getElementById(cfg.id));
+
+                charts[cfg.chartKey].setOption({
+                    backgroundColor: 'transparent',
+                    title: {
+                        text: cfg.label,
+                        subtext: `${n} 个项目`,
+                        left: 'center',
+                        top: 6,
+                        textStyle: { color: cfg.color, fontSize: 14, fontWeight: 700 },
+                        subtextStyle: { color: '#888', fontSize: 11 }
+                    },
+                    tooltip: {
+                        trigger: 'item',
+                        backgroundColor: 'rgba(255,255,255,0.95)',
+                        borderColor: cfg.color,
+                        textStyle: { color: '#333' },
+                        formatter: p => {
+                            const v = p.value || [];
+                            return `<b style="color:${cfg.color}">${cfg.label}</b><br/>用量：${(v[0]||0).toFixed(1)}%<br/>碳排：${(v[1]||0).toFixed(1)}%<br/>成本：${(v[2]||0).toFixed(1)}%`;
+                        }
+                    },
+                    radar: {
+                        indicator: [
+                            { name: '用量', max: 100 },
+                            { name: '碳排', max: 100 },
+                            { name: '成本', max: 100 },
+                        ],
+                        shape: 'polygon',
+                        center: ['50%', '58%'],
+                        radius: '55%',
+                        splitNumber: 3,
+                        axisName: { color: '#555', fontSize: 11, fontWeight: 600 },
+                        splitLine: { lineStyle: { color: 'rgba(0,0,0,0.07)' } },
+                        splitArea: { show: true, areaStyle: { color: [cfg.color+'12', 'transparent', cfg.color+'08', 'transparent'] } },
+                        axisLine: { lineStyle: { color: 'rgba(0,0,0,0.1)' } }
+                    },
+                    series: [{
+                        type: 'radar',
+                        data: [{
+                            name: cfg.label,
+                            value: [
+                                +(avgU/maxU*100).toFixed(1),
+                                +(avgE/maxE*100).toFixed(1),
+                                +(avgC/maxC*100).toFixed(1)
+                            ],
+                            lineStyle: { color: cfg.color, width: 2.5 },
+                            itemStyle: { color: cfg.color },
+                            areaStyle: { color: cfg.color + '45' },
+                            symbol: 'circle',
+                            symbolSize: 6
+                        }]
+                    }]
+                });
+            });
+        } catch(e) { console.error('ClusterRadar error', e); }
+    }
+
+    async function loadAnomalies() {
+        try {
+            const res = await axios.get('/api/analysis/anomalies');
+            const items = res.data;
+            document.getElementById('kpi-anomaly').textContent = items.length;
+            document.getElementById('anomaly-count').textContent = `${items.length} 条`;
+
+            // ── 区域异常分布图（伪地理坐标：经度=X，纬度=Y）
+            const REGION_GEO = {
+                'us-central1':[-101,39],'us-east1':[-81,33],
+                'europe-west1':[3,51],'europe-north1':[25,60],
+                'asia-east1':[121,25],'asia-northeast1':[139,36],
+                'asia-south1':[73,19],'me-central1':[48,24],
+                'australia-southeast1':[151,-34],'southamerica-east1':[-43,-23]
+            };
+            const regionAgg = {};
+            items.forEach(item => {
+                const r = item.region || 'unknown';
+                if (!regionAgg[r]) regionAgg[r] = { count: 0, maxScore: 0 };
+                regionAgg[r].count++;
+                regionAgg[r].maxScore = Math.max(regionAgg[r].maxScore, parseFloat(item.score)||0);
+            });
+            const scoreMaxR = Math.max(...Object.values(regionAgg).map(d=>d.maxScore)) || 1;
+            const mapData = Object.entries(regionAgg).map(([r, d]) => {
+                const coord = REGION_GEO[r] || [0, 0];
+                return { value: [coord[0], coord[1], d.count, d.maxScore], name: tR(r) || r };
+            });
+            if (!charts.anomalyMap)
+                charts.anomalyMap = echarts.init(document.getElementById('chart-anomaly-map'));
+            charts.anomalyMap.setOption({
+                backgroundColor: 'transparent',
+                tooltip: {
+                    trigger: 'item',
+                    backgroundColor: 'rgba(255,255,255,0.95)',
+                    borderColor: '#fca5a5',
+                    textStyle: { color: '#333' },
+                    formatter: p => `<b>${p.data.name}</b><br/>异常数：<b style="color:#ef4444">${p.value[2]}</b> 条<br/>最高异常分：<b>${p.value[3]}</b>`
+                },
+                grid: { top: 8, bottom: 20, left: 8, right: 8, containLabel: false },
+                xAxis: {
+                    type: 'value', min: -180, max: 180,
+                    splitLine: { lineStyle: { color: '#dde3ec', type: 'dashed' } },
+                    axisLine: { show: false }, axisLabel: { show: false }, axisTick: { show: false }
+                },
+                yAxis: {
+                    type: 'value', min: -70, max: 75,
+                    splitLine: { lineStyle: { color: '#dde3ec', type: 'dashed' } },
+                    axisLine: { show: false }, axisLabel: { show: false }, axisTick: { show: false }
+                },
+                visualMap: {
+                    show: false, min: 0, max: scoreMaxR, dimension: 3,
+                    inRange: { color: ['#fbbf24','#f97316','#ef4444'] }
+                },
+                series: [{
+                    type: 'effectScatter',
+                    data: mapData,
+                    symbolSize: d => Math.max(14, Math.min(46, d[2] * 7 + 12)),
+                    rippleEffect: { brushType: 'stroke', scale: 3.5 },
+                    itemStyle: { opacity: 0.9, borderWidth: 1, borderColor: 'rgba(255,255,255,0.7)' },
+                    label: {
+                        show: true, position: 'right',
+                        formatter: p => `${p.data.name}\n${p.value[2]}条`,
+                        color: '#444', fontSize: 10, lineHeight: 14
+                    }
+                }]
+            });
+
+            // ── 明细表
+            document.getElementById('anomaly-table').innerHTML = items.length ? items.map(item => {
+                const score = parseFloat(item.score)||0;
+                const severity = score >= scoreMaxR*0.8 ? 'bg-red-100 text-red-700 border-red-200'
+                               : score >= scoreMaxR*0.5 ? 'bg-yellow-100 text-yellow-700 border-yellow-200'
+                               : 'bg-orange-100 text-orange-700 border-orange-200';
+                const label = score >= scoreMaxR*0.8 ? '严重' : score >= scoreMaxR*0.5 ? '警告' : '关注';
+                return `<tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3 font-mono text-xs text-gray-500">${item.usage_date}</td>
+                    <td class="px-4 py-3 font-bold text-sm">${tP(item.project_id)}</td>
+                    <td class="px-4 py-3 text-xs"><span class="bg-blue-50 text-blue-600 border border-blue-200 px-2 py-0.5 rounded">${tS(item.service)}</span></td>
+                    <td class="px-4 py-3 text-xs text-gray-500">${tR(item.region||'')}</td>
+                    <td class="px-4 py-3 text-right font-mono text-red-600 font-bold">${parseFloat(item.carbon_emissions_kg).toFixed(2)}</td>
+                    <td class="px-4 py-3 text-right font-bold text-red-500">${score}</td>
+                    <td class="px-4 py-3 text-center"><span class="text-xs px-2 py-0.5 rounded border font-bold ${severity}">${label}</span></td>
+                </tr>`;
+            }).join('') : '<tr><td colspan="7" class="p-8 text-center text-gray-400">无预警事件</td></tr>';
+        } catch(e) { console.error('Anomaly error', e); }
+    }
+
+    window.addEventListener('resize', () => Object.values(charts).forEach(c => c && typeof c.resize === 'function' && c.resize()));
+    document.addEventListener('DOMContentLoaded', () => {
+        loadDashboard();
+    });
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+

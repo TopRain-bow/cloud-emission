@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文档阅读 - Carbon OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        :root { --accent: #8b5cf6; }
+        body { font-family: 'Georgia', serif; background: #fafafa; color: #1e293b; margin: 0; }
+        .paper-body { font-size: 16px; line-height: 1.9; color: #374151; }
+        .paper-body p { margin-bottom: 1.2em; text-indent: 2em; }
+        .paper-body h2 { font-size: 18px; font-weight: 700; margin: 2em 0 .8em; color: #1e293b;
+            border-left: 4px solid var(--accent); padding-left: 12px; font-family: system-ui; }
+        .paper-body h3 { font-size: 15px; font-weight: 700; margin: 1.5em 0 .5em; color: #374151; font-family: system-ui; }
+        .meta-tag { display: inline-block; padding: 3px 10px; border-radius: 20px;
+            font-size: 11px; font-weight: 600; background: #f3f0ff; color: #7c3aed; border: 1px solid #ddd6fe; font-family: system-ui; }
+        .comment-item { background: white; border-radius: 12px; border: 1px solid #e2e8f0; padding: 16px; transition: box-shadow .2s; }
+        .comment-item:hover { box-shadow: 0 4px 12px rgba(0,0,0,.08); }
+        .av { width: 36px; height: 36px; border-radius: 50%; background: var(--accent);
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-weight: 700; font-size: 14px; font-family: system-ui; }
+        .fade-in { animation: fi .4s ease-out; }
+        @keyframes fi { from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);} }
+        input,textarea { transition: border-color .2s,box-shadow .2s; font-family: system-ui; }
+        input:focus,textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(139,92,246,.12); }
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body>
+
+<!-- 顶部导航 -->
+<div class="no-print sticky top-0 z-50 bg-white border-b border-gray-200 shadow-sm">
+    <div class="max-w-4xl mx-auto px-6 h-14 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <a href="/" class="flex items-center gap-1 text-sm text-gray-500 hover:text-purple-600 transition">
+                <i class="ph-bold ph-arrow-left"></i> 返回主页
+            </a>
+            <span class="text-gray-300">|</span>
+            <span class="text-sm font-bold text-gray-700 flex items-center gap-2">
+                <i class="ph-fill ph-article text-purple-500"></i> 文档阅读
+            </span>
+        </div>
+        <div class="flex items-center gap-3">
+            <span class="text-xs text-gray-400 flex items-center gap-1"><i class="ph ph-eye"></i> <span id="view-count">0</span> 次阅读</span>
+            <button onclick="window.print()" class="text-xs px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50 flex items-center gap-1">
+                <i class="ph ph-printer"></i> 打印
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="max-w-4xl mx-auto px-6 py-10 fade-in">
+    <!-- 论文头部 -->
+    <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-10 mb-8">
+        <div class="text-center mb-8">
+            <h1 class="text-2xl md:text-3xl font-bold leading-tight text-gray-900 mb-4" id="paper-title">加载中...</h1>
+            <p class="text-base text-gray-500 mb-3" id="paper-authors"></p>
+            <div class="flex items-center justify-center gap-4 text-sm text-gray-400 flex-wrap" id="paper-meta"></div>
+        </div>
+        <div class="border-t border-gray-100 pt-6">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-gray-400 mb-3 flex items-center gap-2 font-sans">
+                <i class="ph ph-text-align-left text-purple-400"></i> 摘要
+            </h2>
+            <p class="text-sm text-gray-600 leading-relaxed italic" id="paper-abstract"></p>
+        </div>
+        <div class="mt-4 flex flex-wrap gap-2" id="paper-keywords"></div>
+    </div>
+    <!-- 正文 -->
+    <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-10 mb-8">
+        <div class="paper-body" id="paper-content">
+            <div class="text-center text-gray-400 py-12"><i class="ph ph-circle-notch animate-spin text-2xl"></i></div>
+        </div>
+    </div>
+    <!-- 引用 -->
+    <div class="bg-purple-50 rounded-2xl border border-purple-100 p-6 mb-8 no-print" id="paper-ref-box" style="display:none">
+        <h3 class="text-sm font-bold text-purple-700 mb-2 flex items-center gap-2 font-sans"><i class="ph ph-quotes"></i> 引用信息</h3>
+        <p class="text-xs text-purple-600 font-mono leading-relaxed" id="paper-citation"></p>
+    </div>
+    <!-- 评论区 -->
+    <div class="no-print">
+        <div class="flex items-center justify-between mb-6">
+            <h2 class="text-lg font-bold flex items-center gap-2 font-sans">
+                <i class="ph-fill ph-chat-circle-dots text-purple-500"></i> 评论区
+                <span class="text-sm font-normal text-gray-400" id="comment-count"></span>
+            </h2>
+        </div>
+        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 mb-6">
+            <p class="text-sm font-bold text-gray-700 mb-4 flex items-center gap-2 font-sans"><i class="ph ph-pencil-line text-purple-500"></i> 发表评论</p>
+            <div class="space-y-3">
+                <input id="c-user" type="text" placeholder="你的昵称" class="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-sm bg-gray-50">
+                <textarea id="c-content" rows="3" placeholder="分享你对这篇论文的看法..." class="w-full px-4 py-2.5 rounded-lg border border-gray-300 text-sm bg-gray-50 resize-none"></textarea>
+                <div class="flex justify-end">
+                    <button onclick="postPaperComment()" class="px-6 py-2.5 rounded-lg text-sm font-bold text-white bg-purple-500 hover:bg-purple-600 transition flex items-center gap-2">
+                        <i class="ph ph-paper-plane-tilt"></i> 发布评论
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div id="comment-list" class="space-y-4"></div>
+    </div>
+</div>
+<script>
+    axios.defaults.baseURL="";
+    const paperId = parseInt(location.pathname.split('/').pop()) || 0;
+
+    async function loadPaper() {
+        try {
+            const r = await axios.get(`/api/home/papers/${paperId}`);
+            const p = r.data;
+            document.title = p.title + ' - Carbon OS';
+            document.getElementById('paper-title').textContent = p.title;
+            document.getElementById('paper-authors').textContent = p.authors || '';
+            document.getElementById('view-count').textContent = p.view_count || 0;
+            const meta = [];
+            if (p.journal) meta.push(`<span class="flex items-center gap-1"><i class="ph ph-book-open"></i>${p.journal}</span>`);
+            if (p.pub_year) meta.push(`<span class="flex items-center gap-1"><i class="ph ph-calendar"></i>${p.pub_year}</span>`);
+            if (p.doi)     meta.push(`<span class="flex items-center gap-1"><i class="ph ph-link"></i>DOI: ${p.doi}</span>`);
+            document.getElementById('paper-meta').innerHTML = meta.join('<span class="text-gray-300 mx-1">·</span>');
+            document.getElementById('paper-abstract').textContent = p.abstract || '暂无摘要';
+            const kws = (p.keywords||'').split(/[,，;；]/).filter(Boolean);
+            document.getElementById('paper-keywords').innerHTML = kws.map(k =>
+                `<span class="meta-tag">${k.trim()}</span>`).join('');
+            const content = p.content || '';
+            if (content.trim()) {
+                document.getElementById('paper-content').innerHTML = renderContent(content);
+            } else {
+                document.getElementById('paper-content').innerHTML = `<div class="text-center py-16 text-gray-400"><i class="ph ph-file-text text-4xl mb-3"></i><p class="text-sm">暂无正文，请在后台编辑添加内容。</p></div>`;
+            }
+            if (p.authors || p.journal) {
+                const cit = [p.authors, p.title, p.journal, p.pub_year, p.doi ? `DOI: ${p.doi}` : ''].filter(Boolean).join('. ');
+                document.getElementById('paper-citation').textContent = cit;
+                document.getElementById('paper-ref-box').style.display = 'block';
+            }
+        } catch(e) {
+            document.getElementById('paper-title').textContent = '文档不存在或已删除';
+            console.error(e);
+        }
+    }
+
+    function renderContent(text) {
+        if (/^\s*<[a-zA-Z]/.test(text)) return text;
+        let html = text
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+            .replace(/^## (.+)$/gm,'<h2>$1</h2>')
+            .replace(/^### (.+)$/gm,'<h3>$1</h3>')
+            .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+            .replace(/\*(.+?)\*/g,'<em>$1</em>');
+        const lines = html.split('\n');
+        let out = '', inP = false;
+        for (const line of lines) {
+            if (!line.trim()) { if (inP) { out += '</p>'; inP=false; } continue; }
+            if (line.startsWith('<h2') || line.startsWith('<h3')) { if(inP){out+='</p>';inP=false;} out+=line; }
+            else { if (!inP) { out+='<p>'; inP=true; } out+=line+' '; }
+        }
+        if (inP) out += '</p>';
+        return out;
+    }
+
+    async function loadComments() {
+        try {
+            const r = await axios.get(`/api/home/comments?target_type=paper&target_id=${paperId}&size=50`);
+            const items = r.data.items || [];
+            document.getElementById('comment-count').textContent = `(${items.length})`;
+            const el = document.getElementById('comment-list');
+            if (!items.length) {
+                el.innerHTML = `<div class="text-center text-gray-400 py-8 text-sm">还没有评论，来发表第一条吧 💬</div>`;
+                return;
+            }
+            el.innerHTML = items.map(c => `
+                <div class="comment-item">
+                    <div class="flex items-start gap-3">
+                        <div class="av shrink-0">${(c.username||'?').charAt(0).toUpperCase()}</div>
+                        <div class="flex-1">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="font-bold text-sm font-sans">${c.username}</span>
+                                <span class="text-xs text-gray-400">${new Date(c.created_at).toLocaleString('zh-CN')}</span>
+                            </div>
+                            <p class="text-sm text-gray-600 leading-relaxed">${c.content}</p>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        } catch(e) { console.error(e); }
+    }
+
+    async function postPaperComment() {
+        const user = document.getElementById('c-user').value.trim();
+        const content = document.getElementById('c-content').value.trim();
+        if (!user) { alert('请填写昵称'); return; }
+        if (!content) { alert('请填写评论内容'); return; }
+        const fd = new FormData();
+        fd.append('target_type','paper'); fd.append('target_id', paperId);
+        fd.append('username', user); fd.append('content', content);
+        try {
+            await axios.post('/api/home/comments', fd);
+            document.getElementById('c-content').value = '';
+            await loadComments();
+        } catch(e) { alert('发送失败'); }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (!paperId) { document.getElementById('paper-title').textContent = '无效的论文ID'; return; }
+        loadPaper();
+        loadComments();
+        try {
+            const u = JSON.parse(localStorage.getItem('user')||'{}');
+            if (u.full_name) document.getElementById('c-user').value = u.full_name;
+        } catch(e){}
+    });
+</script>
+</body>
+</html>

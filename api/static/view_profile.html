@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - Carbon OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        :root {
+            --bg-body: #f8fafc;
+            --bg-panel: #ffffff;
+            --border-color: #e2e8f0;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --accent-color: #0ea5e9;
+            --accent-hover: #0284c7;
+        }
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+        .glass-panel {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+        }
+        .btn-primary { background-color: var(--accent-color); color: white; transition: all 0.2s; }
+        .btn-primary:hover { background-color: var(--accent-hover); box-shadow: 0 0 15px rgba(14,165,233,0.2); }
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        input:focus { outline: none; border-color: var(--accent-color); box-shadow: 0 0 0 2px rgba(14,165,233,0.15); }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-50 p-6 md:p-10">
+
+<div class="max-w-4xl mx-auto fade-in">
+
+    <!-- 页面标题 -->
+    <div class="mb-8 flex justify-between items-center">
+        <div>
+            <h1 class="text-3xl font-bold flex items-center gap-3">
+                <i class="ph-fill ph-user-circle text-blue-500"></i> 个人中心
+            </h1>
+            <p class="text-gray-500 mt-1 text-sm">管理你的账户信息、头像与联系方式</p>
+        </div>
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-600 border border-blue-200" id="page-role-badge">USER</span>
+    </div>
+
+    <!-- 主卡片 -->
+    <div class="glass-panel rounded-3xl overflow-hidden shadow-lg border border-gray-200">
+
+        <!-- 封面横幅 -->
+        <div class="h-44 bg-gradient-to-r from-blue-50 via-sky-50 to-cyan-50 relative">
+            <div class="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/diagmonds-light.png')] opacity-10"></div>
+            <div class="absolute top-6 right-8 w-24 h-24 rounded-full bg-blue-100/60 blur-2xl"></div>
+            <div class="absolute bottom-4 left-16 w-16 h-16 rounded-full bg-cyan-100/80 blur-xl"></div>
+        </div>
+
+        <div class="px-10 pb-10">
+            <!-- 头像区域 -->
+            <div class="relative flex justify-between items-end -mt-14 mb-8">
+                <div class="flex items-end gap-6">
+                    <div class="relative group cursor-pointer">
+                        <img id="profile-avatar" src="" alt="avatar"
+                             class="relative w-28 h-28 rounded-full bg-gray-100 object-cover border-4 border-white shadow-xl">
+                        <div class="absolute inset-0 rounded-full flex flex-col items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-all duration-200 backdrop-blur-sm z-20"
+                             onclick="document.getElementById('avatar-input').click()">
+                            <i class="ph ph-camera text-white text-2xl"></i>
+                            <span class="text-white text-[10px] mt-1 font-medium">更换头像</span>
+                        </div>
+                        <input type="file" id="avatar-input" class="hidden" accept="image/*" onchange="uploadAvatar(this)">
+                        <span class="absolute bottom-1 right-1 w-4 h-4 bg-green-400 rounded-full border-2 border-white shadow"></span>
+                    </div>
+                    <div class="mb-2">
+                        <h2 class="text-2xl font-bold" id="profile-name">---</h2>
+                        <p class="text-sm text-gray-500 mt-0.5" id="profile-username-display">@---</p>
+                        <div class="flex items-center gap-2 mt-1.5">
+                            <span class="px-2 py-0.5 bg-blue-100 text-blue-600 border border-blue-200 text-xs font-bold rounded uppercase" id="profile-role-badge">USER</span>
+                            <span class="px-2 py-0.5 bg-green-100 text-green-600 border border-green-200 text-xs font-bold rounded">Active</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 表单 -->
+            <form id="profile-form" onsubmit="updateProfile(event)" class="space-y-6">
+
+                <!-- 基本信息 -->
+                <div>
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-gray-400 mb-4 flex items-center gap-2">
+                        <i class="ph ph-identification-card"></i> 基本信息
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                            <label class="block text-sm font-semibold mb-1.5 text-gray-700">邮箱</label>
+                            <div class="relative">
+                                <i class="ph ph-envelope absolute left-3 top-3 text-gray-400"></i>
+                                <input type="email" id="profile-email" placeholder="example@company.com"
+                                       class="w-full pl-9 pr-4 py-2.5 rounded-lg bg-white border border-gray-300 text-sm transition">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1.5 text-gray-700">电话</label>
+                            <div class="relative">
+                                <i class="ph ph-phone absolute left-3 top-3 text-gray-400"></i>
+                                <input type="tel" id="profile-phone" placeholder="+86 138 0000 0000"
+                                       class="w-full pl-9 pr-4 py-2.5 rounded-lg bg-white border border-gray-300 text-sm transition">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1.5 text-gray-700">英文名</label>
+                            <div class="relative">
+                                <i class="ph ph-text-aa absolute left-3 top-3 text-gray-400"></i>
+                                <input type="text" id="profile-english-name" placeholder="English Name"
+                                       class="w-full pl-9 pr-4 py-2.5 rounded-lg bg-white border border-gray-300 text-sm transition">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1.5 text-gray-700">职位</label>
+                            <div class="relative">
+                                <i class="ph ph-briefcase absolute left-3 top-3 text-gray-400"></i>
+                                <input type="text" id="profile-position" placeholder="数据工程师"
+                                       class="w-full pl-9 pr-4 py-2.5 rounded-lg bg-white border border-gray-300 text-sm transition">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 组织信息 -->
+                <div>
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-gray-400 mb-4 flex items-center gap-2">
+                        <i class="ph ph-buildings"></i> 组织信息
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                            <label class="block text-sm font-semibold mb-1.5 text-gray-700">所属部门</label>
+                            <div class="relative">
+                                <i class="ph ph-tree-structure absolute left-3 top-3 text-gray-400"></i>
+                                <input type="text" id="profile-department-input" placeholder="数据中台部"
+                                       class="w-full pl-9 pr-4 py-2.5 rounded-lg bg-white border border-gray-300 text-sm transition">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1.5 text-gray-700">住址</label>
+                            <div class="relative">
+                                <i class="ph ph-map-pin absolute left-3 top-3 text-gray-400"></i>
+                                <input type="text" id="profile-address" placeholder="城市 / 省份"
+                                       class="w-full pl-9 pr-4 py-2.5 rounded-lg bg-white border border-gray-300 text-sm transition">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div class="pt-6 border-t border-gray-100 flex justify-between items-center">
+                    <p class="text-xs text-gray-400" id="save-status">最后修改：待加载</p>
+                    <button type="submit" id="save-btn" class="btn-primary px-8 py-2.5 rounded-xl font-bold flex items-center gap-2 shadow-md hover:scale-105 transition-transform">
+                        <i class="ph ph-floppy-disk"></i> 保存信息
+                    </button>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+    <!-- 账户安全卡片 -->
+    <div class="glass-panel rounded-2xl border border-gray-200 p-6 mt-6">
+        <h3 class="text-sm font-bold uppercase tracking-wider text-gray-400 mb-4 flex items-center gap-2">
+            <i class="ph ph-shield-check text-green-500"></i> 账户安全
+        </h3>
+        <div class="flex items-center justify-between py-3 border-b border-gray-100">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center">
+                    <i class="ph ph-lock text-blue-500"></i>
+                </div>
+                <div>
+                    <p class="text-sm font-semibold">登录密码</p>
+                    <p class="text-xs text-gray-400">建议定期更换密码以保证账户安全</p>
+                </div>
+            </div>
+            <button class="text-xs text-blue-600 border border-blue-200 px-3 py-1.5 rounded-lg hover:bg-blue-50 transition" onclick="alert('密码修改功能开发中...')">修改密码</button>
+        </div>
+        <div class="flex items-center justify-between py-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-green-50 flex items-center justify-center">
+                    <i class="ph ph-devices text-green-500"></i>
+                </div>
+                <div>
+                    <p class="text-sm font-semibold">登录设备</p>
+                    <p class="text-xs text-gray-400" id="login-device-info">当前设备：Web Browser</p>
+                </div>
+            </div>
+            <span class="text-xs bg-green-100 text-green-600 px-2 py-1 rounded-full font-bold">安全</span>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    axios.defaults.baseURL="";
+    let currentUser = {};
+
+    async function initProfile() {
+        try {
+            const userStr = localStorage.getItem('user');
+            if (!userStr) { window.location.href = '/login'; return; }
+            currentUser = JSON.parse(userStr);
+
+            const res = await axios.get(`/api/profile/${currentUser.username}`);
+            const p = res.data;
+
+            document.getElementById('profile-name').textContent = p.full_name || currentUser.username;
+            document.getElementById('profile-username-display').textContent = `@${currentUser.username}`;
+            document.getElementById('profile-role-badge').textContent = (currentUser.role || 'USER').toUpperCase();
+            document.getElementById('page-role-badge').textContent = (currentUser.role || 'USER').toUpperCase();
+            document.getElementById('profile-email').value = p.email || '';
+            document.getElementById('profile-phone').value = p.phone || '';
+            document.getElementById('profile-english-name').value = p.english_name || '';
+            document.getElementById('profile-position').value = p.position || '';
+            document.getElementById('profile-department-input').value = p.department || '';
+            document.getElementById('profile-address').value = p.address || '';
+
+            const avatar = p.avatar_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.username)}&background=0ea5e9&color=fff&size=200`;
+            document.getElementById('profile-avatar').src = avatar;
+            document.getElementById('login-device-info').textContent =
+                `当前设备：${navigator.userAgent.includes('Chrome') ? 'Chrome Browser' : 'Web Browser'}`;
+
+        } catch (e) { console.error('Profile load error:', e); }
+    }
+
+    async function updateProfile(e) {
+        e.preventDefault();
+        const btn = document.getElementById('save-btn');
+        btn.innerHTML = '<i class="ph ph-circle-notch animate-spin"></i> 保存中...';
+        btn.disabled = true;
+
+        const formData = new FormData();
+        formData.append('current_user', currentUser.username);
+        formData.append('email', document.getElementById('profile-email').value);
+        formData.append('phone', document.getElementById('profile-phone').value);
+        formData.append('english_name', document.getElementById('profile-english-name').value);
+        formData.append('position', document.getElementById('profile-position').value);
+        formData.append('department', document.getElementById('profile-department-input').value);
+        formData.append('address', document.getElementById('profile-address').value);
+
+        try {
+            await axios.put(`/api/profile/${currentUser.username}`, formData);
+            document.getElementById('save-status').textContent = `最后修改：${new Date().toLocaleString('zh-CN')}`;
+            btn.innerHTML = '<i class="ph ph-check"></i> 已保存';
+            btn.style.backgroundColor = '#10b981';
+            setTimeout(() => {
+                btn.innerHTML = '<i class="ph ph-floppy-disk"></i> 保存信息';
+                btn.style.backgroundColor = '';
+                btn.disabled = false;
+            }, 2000);
+        } catch (err) {
+            alert('保存失败：' + (err.response?.data?.detail || '网络错误'));
+            btn.innerHTML = '<i class="ph ph-floppy-disk"></i> 保存信息';
+            btn.disabled = false;
+        }
+    }
+
+    async function uploadAvatar(input) {
+        if (!input.files[0]) return;
+        const formData = new FormData();
+        formData.append('file', input.files[0]);
+        formData.append('username', currentUser.username);
+        try {
+            const res = await axios.post('/api/upload/avatar', formData);
+            document.getElementById('profile-avatar').src = res.data.url;
+            // 同步更新父页面侧边栏头像
+            if (window.parent && window.parent !== window) {
+                window.parent.document.getElementById('nav-avatar').src = res.data.url;
+            }
+        } catch (e) { alert('头像上传失败'); }
+    }
+
+    document.addEventListener('DOMContentLoaded', initProfile);
+</script>
+</body>
+</html>

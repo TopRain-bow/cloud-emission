@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>公告管理 - Carbon OS</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--o:#f472b6;--od:#ec4899;--sky:#0ea5e9;--g:rgba(12,8,42,.52);--b:rgba(20,12,60,.6);--t:#e2e8f0;--m:#94a3c8;}
+*{box-sizing:border-box;}body{font-family:"Noto Sans SC",sans-serif;margin:0;min-height:100vh;
+background:#020616;}
+@keyframes bg{from{opacity:1}to{opacity:1}}
+body::before{content:"";position:fixed;inset:0;background:url("https://upload.wikimedia.org/wikipedia/commons/thumb/9/98/Andromeda_Galaxy_%28with_h-alpha%29.jpg/1280px-Andromeda_Galaxy_%28with_h-alpha%29.jpg") center/cover no-repeat;pointer-events:none;z-index:0;}body::after{content:"";position:fixed;inset:0;background:linear-gradient(135deg,rgba(1,2,22,.88),rgba(5,8,42,.78),rgba(10,18,55,.72));pointer-events:none;z-index:0;}
+body>*{position:relative;z-index:2;}
+.glass{background:rgba(10,6,40,.58);border:1px solid rgba(139,92,246,.24);backdrop-filter:blur(22px);border-radius:20px;box-shadow:0 0 40px rgba(99,102,241,.06);}
+.lg-wrap{position:relative;display:flex;overflow:hidden;box-shadow:0 8px 32px rgba(99,102,241,.18);}
+.lg-e{position:absolute;inset:0;z-index:0;backdrop-filter:blur(12px);filter:url(#gd);isolation:isolate;}
+.lg-t{position:absolute;inset:0;z-index:1;background:rgba(5,3,25,.62);}
+.lg-s{position:absolute;inset:0;z-index:2;box-shadow:inset 1px 1px 0 rgba(139,92,246,.22),inset -1px -1px 0 rgba(56,189,248,.1);}
+.lg-c{z-index:3;}
+.nav-a{font-size:13px;font-weight:500;color:#c4c9f5;padding:6px 12px;border-radius:18px;transition:.2s;text-decoration:none;white-space:nowrap;}
+.nav-a:hover{background:rgba(99,102,241,.18);color:#a5b4fc;}
+.btn{padding:9px 18px;background:linear-gradient(135deg,var(--o),var(--od));color:#fff;font-size:13px;font-weight:700;border:none;border-radius:10px;cursor:pointer;box-shadow:0 4px 12px rgba(99,102,241,.3);transition:.2s;}
+.btn:hover{transform:translateY(-1px);}
+.btn.sec{background:rgba(20,12,60,.6);color:var(--t);box-shadow:none;border:1px solid var(--b);}
+.btn.del{background:linear-gradient(135deg,#ef4444,#dc2626);box-shadow:0 4px 12px rgba(239,68,68,.3);}
+.inp{background:rgba(20,12,60,.6);border:1.5px solid var(--b);border-radius:10px;padding:9px 12px;font-size:13px;color:var(--t);font-family:inherit;}
+.inp:focus{outline:none;border-color:var(--o);}
+.ac{border-radius:14px;padding:15px 17px;background:var(--g);border:1px solid var(--b);backdrop-filter:blur(12px);border-left:4px solid var(--sky);margin-bottom:0;}
+.ac.w{border-left-color:#f59e0b;}.ac.d{border-left-color:#ef4444;}.ac.s{border-left-color:#22c55e;}.ac.i{border-left-color:var(--sky);}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.3);backdrop-filter:blur(4px);z-index:200;display:flex;align-items:center;justify-content:center;}
+.modal{background:rgba(255,243,226,.96);border:1px solid var(--b);border-radius:22px;padding:28px;width:90%;max-width:500px;}
+</style></head>
+<body>
+<svg style="display:none"><filter id="gd" x="0%" y="0%" width="100%" height="100%" filterUnits="objectBoundingBox"><feTurbulence type="fractalNoise" baseFrequency="0.001 0.005" numOctaves="1" seed="17" result="t"/><feComponentTransfer in="t" result="m"><feFuncR type="gamma" amplitude="1" exponent="10" offset="0.5"/><feFuncG type="gamma" amplitude="0" exponent="1" offset="0"/><feFuncB type="gamma" amplitude="0" exponent="1" offset="0.5"/></feComponentTransfer><feGaussianBlur in="t" stdDeviation="3" result="s"/><feSpecularLighting in="s" surfaceScale="5" specularConstant="1" specularExponent="100" lighting-color="white" result="l"><fePointLight x="-200" y="-200" z="300"/></feSpecularLighting><feComposite in="l" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="li"/><feDisplacementMap in="SourceGraphic" in2="s" scale="200" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<nav style="position:sticky;top:10px;z-index:100;padding:0 20px;">
+  <div class="lg-wrap" style="border-radius:28px;max-width:1100px;margin:0 auto;">
+    <div class="lg-e"></div><div class="lg-t"></div><div class="lg-s"></div>
+    <div class="lg-c" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 20px;gap:10px;">
+      <a href="/" style="display:flex;align-items:center;gap:8px;text-decoration:none;">
+        <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#f472b6,#ec4899);display:flex;align-items:center;justify-content:center;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+        <span style="font-weight:900;font-size:15px;color:#a5b4fc;">Carbon OS</span>
+      </a>
+      <div style="display:flex;gap:2px;flex-wrap:wrap;">
+        <a href="/" class="nav-a">首页</a><a href="/papers" class="nav-a">使用说明</a>
+        <a href="/scenarios" class="nav-a">应用场景</a><a href="/overview" class="nav-a">系统概述</a>
+        <a href="/features" class="nav-a">核心功能</a><a href="/visual" class="nav-a">可视化展示</a>
+      </div>
+      <a href="/system" class="btn" style="font-size:12px;padding:6px 14px;">后台管理</a>
+    </div>
+  </div>
+</nav>
+<main style="max-width:860px;margin:28px auto;padding:0 24px;">
+  <div class="glass" style="padding:28px 32px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <div><div style="font-family:monospace;font-size:11px;color:#ec4899;letter-spacing:.1em;margin-bottom:3px;">// ANNOUNCEMENTS</div>
+      <h1 style="font-size:22px;font-weight:900;color:#e2e8f0;margin:0;">系统公告管理</h1></div>
+      <button class="btn" onclick="openModal(null)">+ 新建公告</button>
+    </div>
+    <div id="list" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </div>
+</main>
+<div class="overlay" id="overlay" style="display:none;" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h2 style="font-size:17px;font-weight:800;color:#e2e8f0;margin:0 0 16px;" id="mt">新建公告</h2>
+    <input type="hidden" id="eid">
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div><label style="font-size:11px;font-weight:600;color:#94a3c8;font-family:monospace;">标题</label><br><input id="ft" type="text" class="inp" style="width:100%;margin-top:4px;" placeholder="公告标题"></div>
+      <div><label style="font-size:11px;font-weight:600;color:#94a3c8;font-family:monospace;">内容</label><br><textarea id="fc" class="inp" rows="4" style="width:100%;margin-top:4px;resize:vertical;" placeholder="公告内容"></textarea></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div><label style="font-size:11px;font-weight:600;color:#94a3c8;font-family:monospace;">类型</label><br>
+          <select id="ftype" class="inp" style="width:100%;margin-top:4px;"><option value="info">信息</option><option value="success">成功</option><option value="warning">警告</option><option value="danger">危险</option></select></div>
+        <div style="display:flex;align-items:flex-end;padding-bottom:3px;">
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;"><input type="checkbox" id="fpin" style="width:15px;height:15px;accent-color:#f472b6;"><span style="font-size:13px;font-weight:600;color:#e2e8f0;">置顶</span></label>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
+        <button class="btn sec" onclick="closeModal()">取消</button>
+        <button class="btn" onclick="save()">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+axios.defaults.baseURL="";
+const tm={info:'i',success:'s',warning:'w',danger:'d'};
+async function load(){
+  try{
+    const r=await axios.get('/api/home/announcements');
+    const el=document.getElementById('list');
+    if(!r.data.length){el.innerHTML='<p style="font-family:monospace;font-size:12px;color:#94a3c8;padding:16px 0">// 暂无公告</p>';return;}
+    el.innerHTML=r.data.map(a=>`
+      <div class="ac ${tm[a.type]||'i'}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+          <div style="flex:1;">
+            <div style="font-size:14px;font-weight:700;color:#e2e8f0;margin-bottom:3px;">${a.is_pinned?'📌 ':''}${a.title}</div>
+            <div style="font-size:12px;color:#94a3c8;line-height:1.6;">${a.content}</div>
+            <div style="font-family:monospace;font-size:10px;color:#94a3c8;margin-top:5px;">${a.type} · ${new Date(a.created_at).toLocaleDateString('zh-CN')}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0;">
+            <button class="btn sec" style="padding:5px 10px;font-size:12px;" onclick='openModal(${JSON.stringify(a)})'>编辑</button>
+            <button class="btn del" style="padding:5px 10px;font-size:12px;" onclick="del(${a.id})">删除</button>
+          </div>
+        </div>
+      </div>`).join('');
+  }catch(e){console.error(e);}
+}
+function openModal(a){
+  document.getElementById('eid').value=a?a.id:'';
+  document.getElementById('mt').textContent=a?'编辑公告':'新建公告';
+  document.getElementById('ft').value=a?a.title:'';
+  document.getElementById('fc').value=a?a.content:'';
+  document.getElementById('ftype').value=a?(a.type||'info'):'info';
+  document.getElementById('fpin').checked=a?!!a.is_pinned:false;
+  document.getElementById('overlay').style.display='flex';
+}
+function closeModal(){document.getElementById('overlay').style.display='none';}
+async function save(){
+  const id=document.getElementById('eid').value;
+  const fd=new FormData();
+  fd.append('title',document.getElementById('ft').value.trim());
+  fd.append('content',document.getElementById('fc').value.trim());
+  fd.append('type',document.getElementById('ftype').value);
+  fd.append('is_pinned',document.getElementById('fpin').checked?1:0);
+  fd.append('is_active',1);
+  try{
+    if(id){await axios.put(`/api/home/announcements/${id}`,fd);}else{await axios.post('/api/home/announcements',fd);}
+    closeModal();load();
+  }catch(e){alert('保存失败: '+(e.response?.data?.detail||e.message));}
+}
+async function del(id){
+  if(!confirm('确认删除此公告？'))return;
+  try{await axios.delete(`/api/home/announcements/${id}`);load();}catch(e){alert('删除失败');}
+}
+document.addEventListener('DOMContentLoaded',load);
+</script><canvas id="star-canvas" style="position:fixed;inset:0;z-index:1;pointer-events:none;"></canvas>
+<script>
+(function(){
+  var cv=document.getElementById('star-canvas');
+  var ctx=cv.getContext('2d');
+  var stars=[],W,H;
+  function resize(){W=cv.width=window.innerWidth;H=cv.height=window.innerHeight;}
+  resize();window.addEventListener('resize',resize);
+  for(var i=0;i<280;i++)stars.push({x:Math.random(),y:Math.random(),r:Math.random()*1.5+0.2,a:Math.random(),da:0.003+Math.random()*0.007,spd:0.00006+Math.random()*0.00012});
+  var nc=[
+    {x:.15,y:.25,r:260,c:'rgba(244,114,182,'},
+    {x:.75,y:.20,r:200,c:'rgba(236,72,153,'},
+    {x:.50,y:.72,r:300,c:'rgba(129,140,248,'},
+    {x:.88,y:.60,r:180,c:'rgba(244,114,182,'},
+    {x:.05,y:.78,r:160,c:'rgba(236,72,153,'}
+  ];
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    nc.forEach(function(n){
+      var g=ctx.createRadialGradient(n.x*W,n.y*H,0,n.x*W,n.y*H,n.r);
+      g.addColorStop(0,n.c+'0.09)');g.addColorStop(0.5,n.c+'0.04)');g.addColorStop(1,n.c+'0)');
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(n.x*W,n.y*H,n.r,0,Math.PI*2);ctx.fill();
+    });
+    stars.forEach(function(s){
+      s.a+=s.da;if(s.a>1||s.a<0)s.da*=-1;
+      s.y-=s.spd;if(s.y<0){s.y=1;s.x=Math.random();}
+      ctx.save();ctx.globalAlpha=s.a*0.85;ctx.fillStyle='#fff';
+      ctx.shadowBlur=s.r>1.1?3:0;ctx.shadowColor='rgba(200,210,255,0.7)';
+      ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r,0,Math.PI*2);ctx.fill();ctx.restore();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+</script>
+</body></html>

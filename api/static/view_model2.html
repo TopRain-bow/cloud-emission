@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>模型2：绿色转型路径推荐</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap');
+    :root {
+      --line:  rgba(16,185,129,.22);
+      --panel: linear-gradient(160deg,rgba(3,18,12,.90),rgba(6,30,20,.80));
+      --text:  #d1fae5;
+      --muted: #6ee7b7;
+    }
+    body {
+      margin:0; color:var(--text); min-height:100vh;
+      font-family:"Lexend","Noto Sans SC",system-ui,sans-serif;
+      background:
+        radial-gradient(circle at 6%  0%, rgba(16,185,129,.20),transparent 36%),
+        radial-gradient(circle at 94% 6%, rgba(5,150,105,.22),transparent 34%),
+        radial-gradient(circle at 72% 98%,rgba(6,95,70,.18), transparent 32%),
+        linear-gradient(136deg,#02070f 0%,#031322 44%,#0a2a1a 100%);
+    }
+    .glass {
+      background:var(--panel);
+      border:1px solid var(--line);
+      box-shadow:0 18px 48px rgba(2,8,20,.42),inset 0 1px 0 rgba(255,255,255,.05);
+      backdrop-filter:blur(20px);
+    }
+    .pill  { border:1px solid var(--line); background:rgba(6,26,18,.62); box-shadow:inset 0 1px 0 rgba(255,255,255,.05); }
+    .label { color:var(--muted); font-size:12px; margin-bottom:6px; display:block; }
+    .tag   { display:inline-flex; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; }
+    .g  { background:rgba(16,185,129,.18); color:#6ee7b7; }
+    .o  { background:rgba(245,158,11,.16); color:#fcd34d; }
+    .r  { background:rgba(239,68,68,.16);  color:#fca5a5; }
+    .b  { background:rgba(59,130,246,.16); color:#93c5fd; }
+    .p  { background:rgba(5,150,105,.22);  color:#6ee7b7; }
+    input,select {
+      width:100%; padding:11px 12px; border-radius:12px;
+      background:rgba(2,16,10,.8); border:1px solid var(--line);
+      color:var(--text); transition:border-color .2s,box-shadow .2s,transform .2s;
+      font-family:inherit;
+    }
+    input:focus,select:focus {
+      outline:none; border-color:rgba(16,185,129,.65);
+      box-shadow:0 0 0 3px rgba(16,185,129,.15); transform:translateY(-1px);
+    }
+    .btn { padding:11px 14px; border-radius:12px; font-weight:800; cursor:pointer; transition:transform .2s ease,filter .2s ease; }
+    .btn:hover { transform:translateY(-1px); filter:brightness(1.07); }
+    .btn-primary { background:linear-gradient(135deg,#059669,#047857); color:#ecfdf5; box-shadow:0 10px 24px rgba(5,150,105,.32); border:1px solid rgba(52,211,153,.32); }
+    .btn-ghost   { border:1px solid var(--line); background:rgba(4,22,14,.72); color:#a7f3d0; }
+    .progress-track { background:rgba(16,185,129,.12); border-radius:999px; height:8px; overflow:hidden; }
+    .progress-fill  { height:100%; border-radius:999px; transition:width .8s cubic-bezier(.4,0,.2,1); }
+    .kpi-card { border-radius:24px; padding:20px 22px; }
+    .action-check { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:12px; cursor:pointer; transition:background .15s; }
+    .action-check:hover { background:rgba(16,185,129,.08); }
+    .action-check input[type=checkbox] { width:18px; height:18px; accent-color:#10b981; flex-shrink:0; }
+    details > summary { cursor:pointer; list-style:none; }
+    details > summary::-webkit-details-marker { display:none; }
+    .tier-negative { background:rgba(239,68,68,.18);  color:#fca5a5; }
+    .tier-low      { background:rgba(245,158,11,.18); color:#fcd34d; }
+    .tier-medium   { background:rgba(59,130,246,.18); color:#93c5fd; }
+    .tier-high     { background:rgba(16,185,129,.22); color:#6ee7b7; }
+    .tier-excellent{ background:rgba(139,92,246,.20); color:#c4b5fd; }
+    .action-tag { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:700; background:rgba(16,185,129,.14); color:#6ee7b7; border:1px solid rgba(16,185,129,.22); margin:3px; }
+    .task-card { border-radius:20px; padding:18px 20px; }
+  </style>
+</head>
+<body>
+<div class="max-w-[96rem] mx-auto px-6 py-8">
+
+  <!-- ── 顶部标题栏 ── -->
+  <div class="flex items-center justify-between gap-4 mb-8">
+    <div>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full pill text-xs mb-3">企业绿色转型 · 多任务推理</div>
+      <h1 class="text-3xl font-black tracking-tight">模型2：企业绿色转型路径推荐</h1>
+      <p class="text-sm mt-2" style="color:var(--muted)">输入企业画像与预算约束，推理最优绿色转型路径，预测碳减排率、ROI等级与第一阶段落地动作。</p>
+    </div>
+    <div class="flex gap-3">
+      <button onclick="loadOverview()" class="btn btn-ghost text-sm">刷新状态</button>
+      <a href="/admin" class="btn text-sm" style="background:linear-gradient(135deg,#059669,#047857);color:#ecfdf5;border:1px solid rgba(52,211,153,.32)">返回后台</a>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+
+    <!-- ══════════════════════════════════
+         左侧输入面板
+    ══════════════════════════════════ -->
+    <div class="xl:col-span-3">
+      <div class="glass rounded-3xl p-6 sticky top-6">
+        <div class="flex items-center justify-between mb-5">
+          <h2 class="text-lg font-bold">企业信息输入</h2>
+          <span id="model-status-pill" class="tag b">加载中</span>
+        </div>
+
+        <!-- 基础信息 -->
+        <div class="space-y-4">
+          <div>
+            <label class="label">行业</label>
+            <select id="industry">
+              <option value="manufacturing">制造业</option>
+              <option value="retail">零售业</option>
+              <option value="finance">金融业</option>
+              <option value="healthcare">医疗健康</option>
+              <option value="logistics">物流运输</option>
+              <option value="education">教育</option>
+              <option value="media">媒体</option>
+              <option value="government">政府/公共机构</option>
+            </select>
+          </div>
+          <div>
+            <label class="label">企业规模</label>
+            <select id="company_size">
+              <option value="small">小型</option>
+              <option value="medium" selected>中型</option>
+              <option value="large">大型</option>
+            </select>
+          </div>
+          <div>
+            <label class="label">预算档位</label>
+            <select id="budget_tier">
+              <option value="tight">紧张（Tight）</option>
+              <option value="moderate" selected>适中（Moderate）</option>
+              <option value="comfortable">充裕（Comfortable）</option>
+              <option value="generous">宽松（Generous）</option>
+            </select>
+          </div>
+          <div>
+            <label class="label">转型周期（月）</label>
+            <input id="time_horizon_months" type="number" step="1" min="6" max="120" value="24">
+          </div>
+          <div>
+            <label class="label">总预算（USD）</label>
+            <input id="total_budget_usd" type="number" step="10000" min="0" value="1000000">
+          </div>
+          <div>
+            <label class="label">初始碳排放（tCO₂e/年）</label>
+            <input id="initial_carbon_tco2" type="number" step="10" min="0" value="1000">
+          </div>
+          <div>
+            <label class="label">当前绿电占比（%）</label>
+            <input id="initial_renewable_pct" type="number" step="0.5" min="0" max="100" value="15">
+          </div>
+          <div>
+            <label class="label">主要云服务区域</label>
+            <select id="primary_region">
+              <option value="us-east1">us-east1（美国东部）</option>
+              <option value="us-central1">us-central1（美国中部）</option>
+              <option value="us-west1">us-west1（美国西部）</option>
+              <option value="europe-north1">europe-north1（芬兰 🟢低碳）</option>
+              <option value="europe-west1">europe-west1（比利时）</option>
+              <option value="europe-west3">europe-west3（德国）</option>
+              <option value="asia-south1">asia-south1（印度 🔴高碳）</option>
+              <option value="asia-northeast1">asia-northeast1（东京）</option>
+              <option value="asia-southeast1">asia-southeast1（新加坡）</option>
+              <option value="southamerica-east1">southamerica-east1（巴西）</option>
+              <option value="australia-southeast1">australia-southeast1（澳大利亚）</option>
+              <option value="me-central1">me-central1（中东 🔴高碳）</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 动作标记折叠区 -->
+        <details class="mt-5" open>
+          <summary class="pill rounded-xl px-4 py-3 flex items-center justify-between text-sm font-semibold select-none">
+            <span>规划转型动作 <span class="text-xs opacity-60 ml-1">（影响T1-T5评分）</span></span>
+            <span class="opacity-50 text-xs">▾</span>
+          </summary>
+          <div class="mt-2 mb-1 px-1">
+            <div class="pill rounded-xl px-3 py-2 text-xs leading-relaxed" style="color:var(--muted);border-color:rgba(16,185,129,.15)">
+              ⚠️ <strong style="color:#6ee7b7">勾选越多</strong>，路径最优性与目标达成概率越高。全不勾选 = 无动作方案，预测分数接近零属正常现象。
+            </div>
+          </div>
+          <div class="mt-3 space-y-1">
+            <label class="action-check">
+              <input type="checkbox" data-flag="used_containerization">
+              <span class="text-sm">容器化部署</span>
+            </label>
+            <label class="action-check">
+              <input type="checkbox" data-flag="used_serverless_refactor">
+              <span class="text-sm">Serverless 重构</span>
+            </label>
+            <label class="action-check">
+              <input type="checkbox" data-flag="used_renewable_ppa">
+              <span class="text-sm">绿电采购（PPA）</span>
+            </label>
+            <label class="action-check">
+              <input type="checkbox" data-flag="used_decommission_legacy">
+              <span class="text-sm">下线遗留系统</span>
+            </label>
+            <label class="action-check">
+              <input type="checkbox" data-flag="used_region_shift_low_carbon">
+              <span class="text-sm">迁移至低碳区域</span>
+            </label>
+            <label class="action-check">
+              <input type="checkbox" data-flag="used_rightsizing">
+              <span class="text-sm">实例右置（Rightsizing）</span>
+            </label>
+            <label class="action-check">
+              <input type="checkbox" data-flag="used_schedule_offpeak">
+              <span class="text-sm">错峰调度</span>
+            </label>
+            <label class="action-check">
+              <input type="checkbox" data-flag="used_storage_tiering">
+              <span class="text-sm">存储分层</span>
+            </label>
+            <label class="action-check">
+              <input type="checkbox" data-flag="used_establish_monitoring">
+              <span class="text-sm">建立碳监控体系</span>
+            </label>
+          </div>
+        </details>
+
+        <!-- 操作按钮 -->
+        <div class="grid grid-cols-3 gap-3 mt-6">
+          <button onclick="submitRecommend()" id="submit-btn" class="btn btn-primary col-span-2">开始推荐</button>
+          <button onclick="fillDefaultForm()" class="btn btn-ghost">示例</button>
+        </div>
+        <button onclick="applyT6Recommendations()" id="apply-t6-btn" class="btn btn-ghost w-full mt-2 text-xs hidden" style="border-color:rgba(16,185,129,.3);color:#6ee7b7">
+          ✨ 应用模型推荐的第一阶段动作
+        </button>
+        <div id="form-msg" class="text-xs mt-4" style="color:var(--muted)"></div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════
+         右侧结果区
+    ══════════════════════════════════ -->
+    <div class="xl:col-span-9 space-y-6">
+
+      <!-- KPI 卡片 -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="kpi-cards">
+        <div class="glass kpi-card"><div class="text-xs mb-2" style="color:var(--muted)">碳减排率预测</div><div class="text-2xl font-black text-emerald-400">—</div></div>
+        <div class="glass kpi-card"><div class="text-xs mb-2" style="color:var(--muted)">目标达成概率</div><div class="text-2xl font-black text-teal-300">—</div></div>
+        <div class="glass kpi-card"><div class="text-xs mb-2" style="color:var(--muted)">ROI 等级</div><div class="text-2xl font-black text-sky-300">—</div></div>
+        <div class="glass kpi-card"><div class="text-xs mb-2" style="color:var(--muted)">路径最优性</div><div class="text-2xl font-black text-violet-300">—</div></div>
+      </div>
+
+      <!-- 总结文字 -->
+      <div id="summary-text-block" class="pill rounded-2xl px-5 py-4 text-sm hidden">
+        <span id="summary-text-inner" style="color:var(--muted)"></span>
+      </div>
+
+      <!-- 六任务结果卡片 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" id="task-cards">
+        <!-- T1 -->
+        <div class="glass task-card">
+          <div class="flex items-center justify-between mb-3">
+            <div class="text-xs font-bold uppercase tracking-widest opacity-50">T1 · 路径最优性</div>
+            <span class="tag b text-xs">Pairwise</span>
+          </div>
+          <div class="text-3xl font-black text-emerald-300 mb-1" id="t1-val">—</div>
+          <div class="text-xs mb-3" style="color:var(--muted)" id="t1-winrate"></div>
+          <div class="progress-track"><div class="progress-fill bg-gradient-to-r from-emerald-600 to-teal-400" id="t1-bar" style="width:0%"></div></div>
+        </div>
+        <!-- T2 -->
+        <div class="glass task-card">
+          <div class="flex items-center justify-between mb-3">
+            <div class="text-xs font-bold uppercase tracking-widest opacity-50">T2 · 目标达成概率</div>
+            <span class="tag g text-xs">≥40%减排</span>
+          </div>
+          <div class="text-3xl font-black text-teal-300 mb-1" id="t2-val">—</div>
+          <div class="text-xs mb-3" style="color:var(--muted)">达到40%以上碳减排目标的概率</div>
+          <div class="progress-track"><div class="progress-fill bg-gradient-to-r from-teal-600 to-emerald-400" id="t2-bar" style="width:0%"></div></div>
+        </div>
+        <!-- T3 -->
+        <div class="glass task-card">
+          <div class="flex items-center justify-between mb-3">
+            <div class="text-xs font-bold uppercase tracking-widest opacity-50">T3 · 碳减排率预测</div>
+            <span class="tag p text-xs">R²=0.983</span>
+          </div>
+          <div class="text-3xl font-black text-green-300 mb-1" id="t3-val">—</div>
+          <div class="text-xs mb-3" style="color:var(--muted)">预测实际碳减排百分比（MAE≈2.9%）</div>
+          <div class="progress-track"><div class="progress-fill bg-gradient-to-r from-green-600 to-emerald-400" id="t3-bar" style="width:0%"></div></div>
+        </div>
+        <!-- T4 -->
+        <div class="glass task-card">
+          <div class="flex items-center justify-between mb-3">
+            <div class="text-xs font-bold uppercase tracking-widest opacity-50">T4 · ROI 等级</div>
+            <span class="tag b text-xs">准确率 95.6%</span>
+          </div>
+          <div id="t4-badge" class="tag tier-medium text-base font-black mb-2" style="padding:8px 16px">—</div>
+          <div class="text-xs mt-2" style="color:var(--muted)">negative 负ROI · low 低 · medium 中 · high 高</div>
+        </div>
+        <!-- T5 -->
+        <div class="glass task-card">
+          <div class="flex items-center justify-between mb-3">
+            <div class="text-xs font-bold uppercase tracking-widest opacity-50">T5 · 碳减等级</div>
+            <span class="tag b text-xs">准确率 91.9%</span>
+          </div>
+          <div id="t5-badge" class="tag tier-medium text-base font-black mb-2" style="padding:8px 16px">—</div>
+          <div class="text-xs mt-2" style="color:var(--muted)">low &lt;15% · medium 15-40% · high 40-65% · excellent 65%+</div>
+        </div>
+        <!-- T6 -->
+        <div class="glass task-card">
+          <div class="flex items-center justify-between mb-3">
+            <div class="text-xs font-bold uppercase tracking-widest opacity-50">T6 · 第一阶段推荐动作</div>
+            <span class="tag g text-xs">F1 78.8%</span>
+          </div>
+          <div id="t6-actions" class="flex flex-wrap gap-1 min-h-[40px]">
+            <span class="text-xs opacity-40">等待推荐...</span>
+          </div>
+          <div class="text-xs mt-3" style="color:var(--muted)">模型建议优先落地的动作，勾选后重新推荐可提升评分</div>
+        </div>
+      </div>
+
+      <!-- 最优动作方案 -->
+      <div class="glass rounded-3xl p-6">
+        <h3 class="text-lg font-bold mb-1">Pairwise 最优转型动作方案</h3>
+        <p class="text-xs mb-4" style="color:var(--muted)">通过对多条候选路径两两对比评分，推荐得分最高的动作组合。</p>
+        <div id="best-plan-actions" class="flex flex-wrap gap-2 min-h-[36px]">
+          <span class="text-xs opacity-40 py-2">等待推荐结果...</span>
+        </div>
+      </div>
+
+      <!-- 推荐解释 -->
+      <div class="glass rounded-3xl p-6">
+        <h3 class="text-lg font-bold mb-4">模型推荐依据</h3>
+        <div id="explanations" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 text-sm text-slate-300">
+          <div class="pill rounded-2xl p-4 text-xs opacity-50">等待推荐结果...</div>
+        </div>
+      </div>
+
+      <!-- 模型指标概览（可折叠） -->
+      <details class="glass rounded-3xl overflow-hidden">
+        <summary class="px-6 py-4 flex items-center justify-between cursor-pointer">
+          <h3 class="text-base font-bold">模型性能指标</h3>
+          <span class="text-xs opacity-50">展开 ▾</span>
+        </summary>
+        <div class="px-6 pb-6">
+          <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3" id="metrics-grid">
+            <div class="pill rounded-xl p-3 text-center text-xs opacity-50">加载中...</div>
+          </div>
+        </div>
+      </details>
+
+    </div>
+  </div>
+</div>
+
+<script>
+let DEFAULT_FORM = null;
+
+// ─── 工具函数 ─────────────────────────────────────────────────────
+const safeNum = (id, d) => { const v = Number(document.getElementById(id)?.value); return Number.isFinite(v) ? v : d; };
+const $ = id => document.getElementById(id);
+
+function setMsg(msg, isError = false) {
+  const el = $('form-msg');
+  el.textContent = msg;
+  el.style.color = isError ? '#fca5a5' : 'var(--muted)';
+}
+
+// ─── T6 推荐动作 flag 映射 ────────────────────────────────────────
+const ACTION_FLAG_MAP = {
+  'containerization':        'used_containerization',
+  'serverless_refactor':     'used_serverless_refactor',
+  'renewable_ppa':           'used_renewable_ppa',
+  'decommission_legacy':     'used_decommission_legacy',
+  'region_shift_low_carbon': 'used_region_shift_low_carbon',
+  'rightsizing':             'used_rightsizing',
+  'schedule_offpeak':        'used_schedule_offpeak',
+  'storage_tiering':         'used_storage_tiering',
+  'establish_monitoring':    'used_establish_monitoring',
+};
+let _lastT6Actions = [];
+
+// ─── 默认表单填充 ─────────────────────────────────────────────────
+function fillDefaultForm() {
+  if (!DEFAULT_FORM) return;
+  const fields = ['industry','company_size','budget_tier','time_horizon_months',
+                  'total_budget_usd','initial_carbon_tco2','initial_renewable_pct','primary_region'];
+  fields.forEach(k => {
+    const el = $(k);
+    if (el && DEFAULT_FORM[k] !== undefined) el.value = DEFAULT_FORM[k];
+  });
+  // 同步默认动作标记
+  document.querySelectorAll('[data-flag]').forEach(cb => {
+    const v = DEFAULT_FORM[cb.dataset.flag];
+    cb.checked = v === 1 || v === true;
+  });
+}
+
+// ─── 应用 T6 推荐动作到复选框 ─────────────────────────────────────
+function applyT6Recommendations() {
+  if (!_lastT6Actions.length) return;
+  // 先清空
+  document.querySelectorAll('[data-flag]').forEach(cb => { cb.checked = false; });
+  _lastT6Actions.forEach(raw => {
+    // raw 形如 "rightsizing" 或 "used_rightsizing"
+    const flagKey = raw.startsWith('used_') ? raw : ACTION_FLAG_MAP[raw];
+    if (flagKey) {
+      const cb = document.querySelector(`[data-flag="${flagKey}"]`);
+      if (cb) cb.checked = true;
+    }
+  });
+  setMsg('已应用 T6 推荐动作，点击「开始推荐」查看改善后的评分。');
+}
+
+// ─── 加载模型状态 ─────────────────────────────────────────────────
+async function loadOverview() {
+  try {
+    const { data: formData } = await axios.get('/api/model2/default-form');
+    DEFAULT_FORM = formData || {};
+    fillDefaultForm();
+
+    const { data: ov } = await axios.get('/api/model2/overview');
+    const pill = $('model-status-pill');
+    if (ov.model_status === 'ready') {
+      pill.className = 'tag g'; pill.textContent = '推荐服务已就绪';
+    } else {
+      pill.className = 'tag o'; pill.textContent = '服务降级';
+    }
+
+    // 填充指标卡
+    const t = ov.tasks || {};
+    $('metrics-grid').innerHTML = [
+      ['T1 Pairwise精度', pct(t.task1_pairwise_accuracy)],
+      ['T1 AUC',          fmt4(t.task1_auc)],
+      ['T2 准确率',        pct(t.task2_accuracy)],
+      ['T3 MAE',          (t.task3_mae || 0).toFixed(2) + '%'],
+      ['T3 R²',           fmt4(t.task3_r2)],
+      ['T4 ROI准确率',     pct(t.task4_accuracy)],
+      ['T5 碳减准确率',    pct(t.task5_accuracy)],
+      ['T6 F1-micro',     fmt4(t.task6_f1_micro)],
+    ].map(([lbl,val]) => `
+      <div class="pill rounded-xl p-3 text-center">
+        <div class="text-xs opacity-50 mb-1">${lbl}</div>
+        <div class="text-base font-black text-emerald-300">${val}</div>
+      </div>`).join('');
+  } catch (e) {
+    const pill = $('model-status-pill');
+    pill.className = 'tag r'; pill.textContent = '连接失败';
+    setMsg('无法连接到模型服务：' + e.message, true);
+  }
+}
+
+const pct  = v => (Number(v || 0) * 100).toFixed(1) + '%';
+const fmt4 = v => Number(v || 0).toFixed(4);
+
+// ─── 收集表单数据 ─────────────────────────────────────────────────
+function collectPayload() {
+  const flags = {};
+  document.querySelectorAll('[data-flag]').forEach(cb => {
+    flags[cb.dataset.flag] = cb.checked ? 1 : 0;
+  });
+  return {
+    enterprise_id:         'enterprise-' + Date.now(),
+    industry:              $('industry').value || 'manufacturing',
+    company_size:          $('company_size').value || 'medium',
+    budget_tier:           $('budget_tier').value || 'moderate',
+    time_horizon_months:   Math.max(1, Math.floor(safeNum('time_horizon_months', 24))),
+    total_budget_usd:      Math.max(0, safeNum('total_budget_usd', 1000000)),
+    initial_carbon_tco2:   Math.max(0, safeNum('initial_carbon_tco2', 1000)),
+    initial_renewable_pct: Math.max(0, Math.min(100, safeNum('initial_renewable_pct', 15))),
+    primary_region:        $('primary_region').value || 'us-east1',
+    ...flags,
+  };
+}
+
+// ─── 提交推荐 ─────────────────────────────────────────────────────
+async function submitRecommend() {
+  const btn = $('submit-btn');
+  btn.disabled = true; btn.textContent = '推理中...';
+  setMsg('模型正在执行推理，请稍候（首次加载约10-30秒）...');
+  try {
+    const payload = collectPayload();
+    const { data } = await axios.post('/api/model2/recommend', payload);
+    renderResult(data || {});
+    setMsg('推荐完成，可继续修改参数重新推理。');
+  } catch (e) {
+    setMsg('推荐失败：' + (e.response?.data?.detail || e.message), true);
+  } finally {
+    btn.disabled = false; btn.textContent = '开始推荐';
+  }
+}
+
+// ─── 渲染结果 ─────────────────────────────────────────────────────
+function renderResult(data) {
+  const s = data.summary || {};
+
+  // KPI 卡片
+  $('kpi-cards').innerHTML = [
+    ['碳减排率预测', (s.predicted_carbon_reduction_pct || 0).toFixed(1) + '%', 'text-emerald-400'],
+    ['目标达成概率', pct(s.target_achieved_prob),                               'text-teal-300'],
+    ['ROI 等级',    roiTierZh(s.predicted_roi_tier),                             'text-sky-300'],
+    ['路径最优性',  pct(s.is_optimal_prob),                                      'text-violet-300'],
+  ].map(([t,v,c]) => `
+    <div class="glass kpi-card">
+      <div class="text-xs mb-2" style="color:var(--muted)">${t}</div>
+      <div class="text-2xl font-black ${c}">${v}</div>
+    </div>`).join('');
+
+  // 总结文字
+  if (s.summary_text) {
+    $('summary-text-block').classList.remove('hidden');
+    $('summary-text-inner').textContent = s.summary_text;
+  }
+
+  // T1
+  const t1pct = (s.is_optimal_prob || 0) * 100;
+  $('t1-val').textContent = pct(s.is_optimal_prob);
+  $('t1-winrate').textContent = `Pairwise 平均胜率: ${pct(s.pairwise_win_rate)}`;
+  $('t1-bar').style.width = t1pct.toFixed(1) + '%';
+
+  // T2
+  const t2pct = (s.target_achieved_prob || 0) * 100;
+  $('t2-val').textContent = pct(s.target_achieved_prob);
+  $('t2-bar').style.width = t2pct.toFixed(1) + '%';
+
+  // T3
+  const cr = s.predicted_carbon_reduction_pct || 0;
+  $('t3-val').textContent = cr.toFixed(1) + '%';
+  $('t3-bar').style.width = Math.min(cr, 100).toFixed(1) + '%';
+
+  // T4 ROI tier
+  const t4El = $('t4-badge');
+  t4El.textContent  = roiTierZh(s.predicted_roi_tier);
+  t4El.className    = 'tag text-base font-black mb-2 ' + roiTierClass(s.predicted_roi_tier);
+
+  // T5 carbon tier
+  const t5El = $('t5-badge');
+  t5El.textContent = carbonTierZh(s.predicted_carbon_tier);
+  t5El.className   = 'tag text-base font-black mb-2 ' + carbonTierClass(s.predicted_carbon_tier);
+
+  // T6 第一阶段动作
+  const actions6 = data.recommended_first_phase_zh || data.recommended_first_phase_actions || [];
+  $('t6-actions').innerHTML = actions6.length
+    ? actions6.map(a => `<span class="action-tag">${a}</span>`).join('')
+    : '<span class="text-xs opacity-40">无推荐动作</span>';
+
+  // 最优方案
+  const planZh = data.best_action_plan_zh || {};
+  const planKeys = Object.keys(planZh);
+  $('best-plan-actions').innerHTML = planKeys.length
+    ? planKeys.map(k => `<span class="action-tag" style="background:rgba(5,150,105,.2);border-color:rgba(16,185,129,.3)">${k}</span>`).join('')
+    : '<span class="text-xs opacity-40">无最优方案数据</span>';
+
+  // 解释说明
+  const exps = data.explanations || [];
+  $('explanations').innerHTML = exps.length
+    ? exps.map(x => `<div class="pill rounded-2xl p-4 text-xs leading-relaxed">${x}</div>`).join('')
+    : '<div class="pill rounded-2xl p-4 text-xs opacity-50">暂无解释信息</div>';
+}
+
+// ─── 枚举映射 ─────────────────────────────────────────────────────
+function roiTierZh(tier) {
+  return { negative:'负ROI', low:'低ROI', medium:'中ROI', high:'高ROI' }[tier] || (tier || '—');
+}
+function carbonTierZh(tier) {
+  return { low:'低减排', medium:'中减排', high:'高减排', excellent:'卓越减排' }[tier] || (tier || '—');
+}
+function roiTierClass(tier) {
+  return { negative:'tier-negative', low:'tier-low', medium:'tier-medium', high:'tier-high' }[tier] || 'tier-medium';
+}
+function carbonTierClass(tier) {
+  return { low:'tier-low', medium:'tier-medium', high:'tier-high', excellent:'tier-excellent' }[tier] || 'tier-medium';
+}
+
+// ─── 初始化 ───────────────────────────────────────────────────────
+loadOverview();
+</script>
+</body>
+</html>

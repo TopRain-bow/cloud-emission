@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>演变与优化洞察 - Carbon OS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+
+    <style>
+        :root {
+            --bg-body: #f8fafc;
+            --bg-panel: #ffffff;
+            --border-color: #e2e8f0;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --accent-color: #ec4899;
+        }
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+        }
+        .glass-panel {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .animate-pulse-slow { animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+    </style>
+</head>
+<body class="p-6 md:p-8 bg-gray-50">
+
+    <!-- Header -->
+    <div class="mb-8 flex justify-between items-end">
+        <div>
+            <h1 class="text-3xl font-bold flex items-center gap-3">
+                <i class="ph-fill ph-trend-up text-pink-500"></i> 演变与优化洞察
+            </h1>
+            <p class="text-gray-600 mt-2">动态演变追踪、异常挖掘与策略优化建议</p>
+        </div>
+        <button onclick="fetchData()" class="bg-pink-500 hover:bg-pink-600 text-white px-4 py-2 rounded-lg text-sm transition shadow-md">
+            <i class="ph-bold ph-lightning"></i> 运行挖掘算法
+        </button>
+    </div>
+
+    <!-- 1. 成本-碳排演变 -->
+    <div class="glass-panel p-6 rounded-2xl mb-6">
+        <div class="flex justify-between mb-4">
+            <h3 class="font-bold text-lg flex items-center gap-2">
+                <i class="ph-fill ph-chart-bar text-blue-400"></i> 成本-碳排系统演变分析 (Bar Race)
+            </h3>
+            <div class="text-xs text-gray-500">动态展示各项目碳排放排名演变 (颜色深浅代表成本高低)</div>
+        </div>
+        <div id="chart-evolution" style="height: 450px;"></div>
+    </div>
+
+    <!-- 5. 成本-碳排气泡演变图 -->
+    <div class="glass-panel p-6 rounded-2xl mb-6">
+        <div class="flex justify-between mb-4 flex-wrap gap-2">
+            <h3 class="font-bold text-lg flex items-center gap-2">
+                <i class="ph-fill ph-circles-four text-purple-400"></i> 成本-碳排气泡演变图 (季度动画)
+            </h3>
+            <div class="text-xs text-gray-500">X轴: 成本($) · Y轴: 碳排(kg) · 气泡大小: 用量 · 颜色: 项目</div>
+        </div>
+        <div id="chart-bubble-evolution" style="height: 420px;"></div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- 2. 碳排异常检测 -->
+        <div class="glass-panel p-6 rounded-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-lg text-red-500 flex items-center gap-2">
+                    <i class="ph-bold ph-warning"></i> 碳排异常检测 (Real-time)
+                </h3>
+                <span class="text-xs bg-red-100 text-red-600 px-2 py-1 rounded border border-red-200">Z-Score > 2.0</span>
+            </div>
+            <div class="overflow-auto max-h-[350px] border border-gray-200 rounded-lg">
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs uppercase bg-gray-50 sticky top-0">
+                        <tr>
+                            <th class="px-4 py-2 text-gray-600">日期</th>
+                            <th class="px-4 py-2 text-gray-600">对象</th>
+                            <th class="px-4 py-2 text-gray-600">服务</th>
+                            <th class="px-4 py-2 text-right text-gray-600">排放(kg)</th>
+                            <th class="px-4 py-2 text-right text-gray-600">异常分</th>
+                        </tr>
+                    </thead>
+                    <tbody id="anomaly-list" class="divide-y divide-gray-200">
+                        <tr><td colspan="5" class="p-4 text-center text-gray-500">Running Isolation Forest...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 3. 关键过程个例深度剖析 -->
+        <div class="glass-panel p-6 rounded-2xl">
+            <div class="flex justify-between mb-4">
+                <h3 class="font-bold text-lg">🔍 关键个例深度剖析</h3>
+                <select class="bg-gray-50 border border-gray-300 rounded px-2 py-1 text-xs">
+                    <option>Case #2025-09-15 (Vertex AI)</option>
+                    <option>Case #2024-12-31 (BigQuery)</option>
+                </select>
+            </div>
+            <div id="chart-case-study" style="height: 350px;"></div>
+        </div>
+
+        <!-- 4. 服务—区域优化特征 -->
+        <div class="glass-panel p-6 rounded-2xl lg:col-span-2">
+            <div class="flex justify-between mb-4">
+                <h3 class="font-bold text-lg">🎯 服务类型—区域碳排差异与优化特征</h3>
+                <div class="flex gap-4 text-xs text-gray-500">
+                    <span class="flex items-center"><span class="w-2 h-2 bg-red-500 rounded-full mr-1"></span>高优化潜力区域</span>
+                    <span class="flex items-center"><span class="w-2 h-2 bg-green-500 rounded-full mr-1"></span>低碳优选区域</span>
+                </div>
+            </div>
+            <div id="chart-optimization" style="height: 500px;"></div>
+        </div>
+
+    </div>
+
+    <script>
+        axios.defaults.baseURL="";
+        const charts = {};
+
+        // ============================================================
+        // 全局翻译字典（项目名 / 服务名 / 区域名）
+        // ============================================================
+        const PROJECT_MAP = {
+            'proj-retail':    '零售分析项目',
+            'proj-hr':        '人力资源项目',
+            'proj-support':   '客户支持工具',
+            'proj-analytics': '数据分析项目',
+            'proj-sales':     '销售运营项目',
+            'proj-mlresearch':'AI研究项目',
+            'proj-app':       '客户App项目',
+            'proj-finance':   '财务风控项目',
+            'proj-infra':     '云基础架构项目',
+            'proj-marketing': '数字营销项目'
+        };
+            
+        const SERVICE_MAP = {
+            'compute_engine': '弹性计算 (GCE)',
+            'gke': '容器引擎 (GKE)',
+            'cloud_loadbalancer': '负载均衡 (CLB)',
+            'bigquery': '大数据分析 (BigQuery)',
+            'genai_api': '生成式AI (GenAI)',
+            'pubsub': '消息队列 (Pub/Sub)',
+            'cloud_storage': '对象存储 (GCS)',
+            'vertex_ai': '模型训练 (Vertex AI)',
+            'cloud_functions': '云函数 (Cloud Functions)',
+            'cloud_run': '容器服务 (Cloud Run)'
+        };
+
+        function t(key) { return SERVICE_MAP[key] || key; }
+            void 0; // placeholder (cleaned orphan brace below is intentional no-op in strict parsing context)
+        
+
+        const REGION_MAP = {
+            'us-central1':          '美国中部 (爱荷华)',
+            'us-east1':             '美国东部 (南卡罗来纳)',
+            'europe-west1':         '欧洲西部 (比利时)',
+            'europe-north1':        '欧洲北部 (芬兰)',
+            'asia-east1':           '亚太东部 (台湾)',
+            'asia-northeast1':      '亚太东北 (东京)',
+            'asia-south1':          '亚太南部 (孟买)',
+            'me-central1':          '中东中部 (多哈)',
+            'australia-southeast1': '澳洲东南 (悉尼)',
+            'southamerica-east1':   '南美东部 (圣保罗)'
+        };
+        function t(key)        { return SERVICE_MAP[key] || key; }
+        function tService(key) { return SERVICE_MAP[key] || key; }
+        function tRegion(key)  { return REGION_MAP[key]  || key; }
+        function tProject(key) { return PROJECT_MAP[key] || key; }
+
+        const ALL_REGIONS = ['us-central1', 'us-east1', 'europe-west1', 'europe-north1', 'asia-east1', 'asia-northeast1', 'asia-south1', 'australia-southeast1', 'southamerica-east1', 'me-central1'];
+        const ALL_SERVICES = ['compute_engine', 'gke', 'cloud_loadbalancer', 'bigquery', 'genai_api', 'pubsub', 'cloud_storage', 'vertex_ai', 'cloud_functions', 'cloud_run'];
+
+        function initCaseStudyChart() {
+            charts.case = echarts.init(document.getElementById('chart-case-study'));
+            charts.case.setOption({
+                backgroundColor: 'transparent',
+                tooltip: {
+                    trigger: 'axis',
+                    backgroundColor: 'rgba(255,255,255,0.95)',
+                    borderColor: '#ccc',
+                    textStyle: { color: '#333' }
+                },
+                legend: {
+                    data: ['CPU Load', 'Emission', 'Latency'],
+                    textStyle: { color: '#666' }
+                },
+                xAxis: {
+                    type: 'category',
+                    data: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '23:59'],
+                    axisLine: { lineStyle: { color: '#ddd' } }
+                },
+                yAxis: [
+                    {
+                        type: 'value',
+                        name: 'Load/Emission',
+                        position: 'left',
+                        splitLine: { lineStyle: { type: 'dashed', color: '#e5e7eb' } },
+                        axisLine: { lineStyle: { color: '#ddd' } }
+                    },
+                    {
+                        type: 'value',
+                        name: 'Latency (ms)',
+                        position: 'right',
+                        splitLine: { show: false },
+                        axisLine: { lineStyle: { color: '#ddd' } }
+                    }
+                ],
+                series: [
+                    {
+                        name: 'CPU Load',
+                        type: 'line',
+                        smooth: true,
+                        data: [20, 25, 60, 85, 70, 90, 40],
+                        areaStyle: { opacity: 0.2, color: '#93c5fd' },
+                        lineStyle: { color: '#3b82f6' }
+                    },
+                    {
+                        name: 'Emission',
+                        type: 'bar',
+                        data: [10, 12, 30, 45, 35, 50, 20],
+                        itemStyle: { color: '#ef4444' }
+                    },
+                    {
+                        name: 'Latency',
+                        type: 'line',
+                        yAxisIndex: 1,
+                        data: [100, 105, 150, 300, 200, 400, 120],
+                        lineStyle: { type: 'dashed', color: '#f59e0b' }
+                    }
+                ]
+            });
+        }
+
+        async function initOptimizationChart() {
+            try {
+                const res = await axios.get('/api/evolution/optimization');
+                const payload = res.data || {};
+                const regions  = payload.regions  || ALL_REGIONS;
+                const services = payload.services || ALL_SERVICES;
+                const matrix   = payload.em_matrix || [];
+                const svcTotal = payload.svc_total || [];
+                const regTotal = payload.reg_total || [];
+
+                const svcLabels = services.map(tService);
+                const regLabels = regions.map(tRegion);
+
+                // flatten matrix → [regIdx, svcIdx, value]
+                const heatData = [], allVals = [];
+                matrix.forEach((row, si) => {
+                    row.forEach((v, ri) => {
+                        heatData.push([ri, si, v === null ? null : v]);
+                        if (v !== null) allVals.push(v);
+                    });
+                });
+                const maxVal = allVals.length ? Math.max(...allVals) : 1;
+                const minVal = allVals.length ? Math.min(...allVals) : 0;
+                const maxSvc = Math.max(...svcTotal, 1);
+                const maxReg = Math.max(...regTotal, 1);
+
+                charts.opt = echarts.init(document.getElementById('chart-optimization'));
+                // grid0=热力图主区  grid1=右侧服务汇总条  grid2=下方区域汇总条
+                // chart height=500px; grid0 bottom=120px → plot area ends at 380px from top
+                // grid2 top=390px (10px gap below grid0 plot area bottom)
+                charts.opt.setOption({
+                    backgroundColor: 'transparent',
+                    tooltip: {
+                        position: 'top',
+                        backgroundColor: 'rgba(255,255,255,0.95)',
+                        borderColor: '#ccc',
+                        textStyle: { color: '#333' },
+                        formatter: p => {
+                            if (p.seriesType === 'heatmap') {
+                                const sv = svcLabels[p.value[1]] || '';
+                                const rv = regLabels[p.value[0]] || '';
+                                if (p.value[2] === null) return `<b>${sv}</b><br/>${rv}<br/><span style="opacity:.5">无数据</span>`;
+                                return `<b>${sv}</b><br/>${rv}<br/>碳排总量: <b>${Number(p.value[2]).toFixed(2)} kg</b>`;
+                            }
+                            if (p.seriesName === '服务汇总') return `${svcLabels[p.dataIndex] || ''}<br/>总排放: <b>${p.value} kg</b>`;
+                            if (p.seriesName === '区域汇总') return `${regLabels[p.dataIndex] || ''}<br/>总排放: <b>${p.value} kg</b>`;
+                            return '';
+                        }
+                    },
+                    grid: [
+                        { top: 10, bottom: 120, left: 10, right: 90, containLabel: true },
+                        { top: 10, bottom: 120, right: 5,  width: 75, containLabel: false },
+                        { top: 390, bottom: 50, left: 10, right: 90, containLabel: true }
+                    ],
+                    xAxis: [
+                        { gridIndex: 0, type: 'category', data: regLabels,
+                          splitArea: { show: true },
+                          axisLabel: { color: '#666', fontSize: 10, rotate: 30, interval: 0 },
+                          axisLine: { lineStyle: { color: '#ddd' } }, axisTick: { show: false } },
+                        { gridIndex: 1, type: 'value', show: false, max: maxSvc },
+                        { gridIndex: 2, type: 'category', data: regLabels,
+                          axisLabel: { show: false }, axisLine: { show: false }, axisTick: { show: false } }
+                    ],
+                    yAxis: [
+                        { gridIndex: 0, type: 'category', data: svcLabels,
+                          splitArea: { show: true },
+                          axisLabel: { color: '#666', fontSize: 11 },
+                          axisLine: { lineStyle: { color: '#ddd' } }, axisTick: { show: false } },
+                        { gridIndex: 1, type: 'category', data: svcLabels,
+                          axisLabel: { show: false }, axisLine: { show: false }, axisTick: { show: false } },
+                        { gridIndex: 2, type: 'value', show: false, max: maxReg }
+                    ],
+                    visualMap: {
+                        min: minVal, max: maxVal, calculable: true,
+                        orient: 'horizontal', left: 'center', bottom: 5,
+                        itemWidth: 14, itemHeight: 120,
+                        inRange: { color: ['#10b981', '#f59e0b', '#ef4444'] },
+                        text: ['高排放', '低排放'],
+                        textStyle: { color: '#666', fontSize: 10 }
+                    },
+                    series: [
+                        { name: '热力矩阵', type: 'heatmap', xAxisIndex: 0, yAxisIndex: 0,
+                          data: heatData, label: { show: false },
+                          emphasis: { itemStyle: { shadowBlur: 8, shadowColor: 'rgba(239,68,68,0.5)' } } },
+                        { name: '服务汇总', type: 'bar', xAxisIndex: 1, yAxisIndex: 1,
+                          data: svcTotal.map((v, i) => ({
+                              value: v,
+                              itemStyle: { color: `rgba(239,68,68,${(0.25 + 0.7 * v / maxSvc).toFixed(2)})` }
+                          })),
+                          barWidth: '60%',
+                          label: { show: true, position: 'right', color: '#666', fontSize: 9,
+                              formatter: p => p.value >= 1000 ? (p.value / 1000).toFixed(1) + 'k' : p.value } },
+                        { name: '区域汇总', type: 'bar', xAxisIndex: 2, yAxisIndex: 2,
+                          data: regTotal.map((v, i) => ({
+                              value: v,
+                              itemStyle: { color: `rgba(59,130,246,${(0.25 + 0.7 * v / maxReg).toFixed(2)})` }
+                          })),
+                          barWidth: '60%',
+                          label: { show: true, position: 'top', color: '#666', fontSize: 9,
+                              formatter: p => p.value >= 1000 ? (p.value / 1000).toFixed(1) + 'k' : p.value } }
+                    ]
+                });
+            } catch (e) {
+                console.error('Optimization chart error', e);
+            }
+        }
+
+        async function fetchData() {
+            // 1. Path Evolution (Bar Race)
+            try {
+                const res = await axios.get('/api/evolution/path');
+                const { timeline, data } = res.data;
+                charts.evo = echarts.init(document.getElementById('chart-evolution'));
+
+                const options = data.map(dayData => {
+                    dayData.sort((a, b) => a[1] - b[1]);
+                    return {
+                        title: { text: dayData.length > 0 ? dayData[0][4] : '' },
+                        yAxis: { data: dayData.map(item => item[3]) },
+                        series: [{
+                            data: dayData.map(item => ({
+                                value: item[1],
+                                originalData: item
+                            }))
+                        }]
+                    };
+                });
+
+                charts.evo.setOption({
+                    baseOption: {
+                        timeline: {
+                            axisType: 'category',
+                            autoPlay: true,
+                            playInterval: 1500,
+                            data: timeline,
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            lineStyle: { color: '#ddd' },
+                            label: { color: '#666' },
+                            controlStyle: { color: '#ec4899', borderColor: '#ec4899' }
+                        },
+                        backgroundColor: 'transparent',
+                        grid: { top: 50, bottom: 80, left: 120, right: 50 },
+                        tooltip: {
+                            trigger: 'axis',
+                            axisPointer: { type: 'shadow' },
+                            backgroundColor: 'rgba(255,255,255,0.95)',
+                            borderColor: '#ccc',
+                            textStyle: { color: '#333' },
+                            formatter: function(params) {
+                                const raw = params[0].data.originalData;
+                                if(!raw) return '';
+                                return `<b>${raw[3]}</b><br/>` +
+                                       `📅 Time: ${raw[4]}<br/>` +
+                                       `☁️ Emission: ${raw[1].toFixed(2)} kg<br/>` +
+                                       `💰 Cost: $${raw[0].toFixed(2)}<br/>` +
+                                       `⚡ Usage: ${raw[2].toFixed(2)}`;
+                            }
+                        },
+                        xAxis: {
+                            type: 'value',
+                            name: 'Carbon Emission (kg)',
+                            nameTextStyle: { color: '#666' },
+                            splitLine: { show: false },
+                            axisLine: { lineStyle: { color: '#ddd' } },
+                            axisLabel: { formatter: '{value}' }
+                        },
+                        yAxis: {
+                            type: 'category',
+                            inverse: false,
+                            axisLine: { show: false },
+                            axisTick: { show: false },
+                            axisLabel: {
+                                interval: 0,
+                                color: '#333',
+                                fontSize: 13,
+                                fontWeight: 'bold'
+                            },
+                            animationDuration: 300,
+                            animationDurationUpdate: 300
+                        },
+                        series: [{
+                            type: 'bar',
+                            realtimeSort: true,
+                            seriesLayoutBy: 'column',
+                            itemStyle: {
+                                borderRadius: [0, 5, 5, 0],
+                                color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                                    { offset: 0, color: '#3b82f6' },
+                                    { offset: 1, color: '#ec4899' }
+                                ])
+                            },
+                            label: {
+                                show: true,
+                                position: 'right',
+                                valueAnimation: true,
+                                formatter: '{c} kg',
+                                color: '#333'
+                            },
+                            animationDuration: 1500,
+                            animationDurationUpdate: 1500,
+                            animationEasing: 'linear',
+                            animationEasingUpdate: 'linear'
+                        }]
+                    },
+                    options: options
+                });
+            } catch(e) { console.error("Evolution chart error", e); }
+
+            // 5. Cost-Carbon Bubble Evolution (Feature #5) — reuse /api/evolution/path data
+            try {
+                const res5 = await axios.get('/api/evolution/path');
+                const { timeline: bTL, data: bData } = res5.data;
+                const allRows = bData.flat();
+                const bProjects = [...new Set(allRows.map(r => r[3]))].sort();
+                const bColors = ['#3b82f6','#ec4899','#10b981','#f59e0b','#8b5cf6','#ef4444','#0ea5e9','#22c55e','#f97316','#a855f7'];
+                const maxUsage = Math.max(...allRows.map(r => r[2])) || 1;
+
+                const bOptions = bData.map(qData => ({
+                    series: bProjects.map(proj => ({
+                        data: qData.filter(r => r[3] === proj).map(r => [
+                            parseFloat((r[0]).toFixed(2)),
+                            parseFloat((r[1]).toFixed(2)),
+                            r[2]
+                        ])
+                    }))
+                }));
+
+                charts.bubble = echarts.init(document.getElementById('chart-bubble-evolution'));
+                charts.bubble.setOption({
+                    baseOption: {
+                        timeline: {
+                            axisType: 'category',
+                            autoPlay: true,
+                            playInterval: 1800,
+                            data: bTL,
+                            left: 0, right: 0, bottom: 0,
+                            lineStyle: { color: '#ddd' },
+                            label: { color: '#666', fontSize: 10 },
+                            controlStyle: { color: '#8b5cf6', borderColor: '#8b5cf6' }
+                        },
+                        backgroundColor: 'transparent',
+                        legend: {
+                            data: bProjects.map(tProject),
+                            top: 0, type: 'scroll',
+                            textStyle: { color: '#666', fontSize: 10 }
+                        },
+                        grid: { top: 60, bottom: 80, left: 60, right: 30 },
+                        tooltip: {
+                            trigger: 'item',
+                            backgroundColor: 'rgba(255,255,255,0.95)',
+                            borderColor: '#ccc',
+                            textStyle: { color: '#333' },
+                            formatter: p => {
+                                const [cost, emission, usage] = p.value;
+                                return `<b>${p.seriesName}</b><br/>💰 成本: $${cost}<br/>🌿 碳排: ${emission} kg<br/>⚡ 用量: ${usage.toFixed(1)}`;
+                            }
+                        },
+                        xAxis: {
+                            type: 'value', name: '成本 ($)',
+                            nameTextStyle: { color: '#666' },
+                            splitLine: { lineStyle: { type: 'dashed', color: '#e5e7eb' } },
+                            axisLine: { lineStyle: { color: '#ddd' } }
+                        },
+                        yAxis: {
+                            type: 'value', name: '碳排放 (kg)',
+                            nameTextStyle: { color: '#666' },
+                            splitLine: { lineStyle: { type: 'dashed', color: '#e5e7eb' } },
+                            axisLine: { lineStyle: { color: '#ddd' } }
+                        },
+                        series: bProjects.map((p, i) => ({
+                            name: tProject(p),
+                            type: 'scatter',
+                            symbolSize: d => Math.max(8, Math.min(52, (d[2] / maxUsage) * 52 + 6)),
+                            itemStyle: { color: bColors[i % bColors.length], opacity: 0.78 },
+                            emphasis: { focus: 'series', scale: 1.2 },
+                            animationDurationUpdate: 1500,
+                            animationEasingUpdate: 'linear'
+                        }))
+                    },
+                    options: bOptions
+                });
+            } catch(e) { console.error('Bubble evolution error', e); }
+
+            // 2. Anomalies (List)
+            try {
+                const res = await axios.get('/api/analysis/anomalies');
+                const html = res.data.map(item => `
+                    <tr class="hover:bg-gray-50 border-b border-gray-200">
+                        <td class="px-4 py-2 font-mono text-xs text-gray-600">${item.usage_date}</td>
+                        <td class="px-4 py-2 font-bold text-xs">${item.project_id}</td>
+                        <td class="px-4 py-2 text-xs text-blue-600 bg-blue-50 rounded px-2 w-fit whitespace-nowrap">${t(item.service)}</td>
+                        <td class="px-4 py-2 text-right font-mono text-red-600">${item.carbon_emissions_kg.toFixed(2)}</td>
+                        <td class="px-4 py-2 text-right font-bold text-pink-600">${item.score}</td>
+                    </tr>
+                `).join('');
+                document.getElementById('anomaly-list').innerHTML = html || '<tr><td colspan="5" class="p-4 text-center text-gray-500">无异常</td></tr>';
+            } catch(e) { console.error(e); }
+
+            // 3. Case Study（改为调用后端真实数据）
+            try {
+                const caseRes = await axios.get('/api/evolution/case_study');
+                const d = caseRes.data || {};
+                charts.case = echarts.init(document.getElementById('chart-case-study'));
+                charts.case.setOption({
+                    backgroundColor: 'transparent',
+                    tooltip: {
+                        trigger: 'axis',
+                        backgroundColor: 'rgba(255,255,255,0.95)',
+                        borderColor: '#ccc',
+                        textStyle: { color: '#333' }
+                    },
+                    legend: {
+                        data: ['负载指数', '排放', '延迟'],
+                        textStyle: { color: '#666' }
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: d.hours || [],
+                        axisLine: { lineStyle: { color: '#ddd' } }
+                    },
+                    yAxis: [
+                        {
+                            type: 'value',
+                            name: 'Load/Emission',
+                            position: 'left',
+                            splitLine: { lineStyle: { type: 'dashed', color: '#e5e7eb' } },
+                            axisLine: { lineStyle: { color: '#ddd' } }
+                        },
+                        {
+                            type: 'value',
+                            name: 'Latency (ms)',
+                            position: 'right',
+                            splitLine: { show: false },
+                            axisLine: { lineStyle: { color: '#ddd' } }
+                        }
+                    ],
+                    series: [
+                        {
+                            name: '负载指数',
+                            type: 'line',
+                            smooth: true,
+                            data: d.cpu_load || [],
+                            areaStyle: { opacity: 0.2, color: '#93c5fd' },
+                            lineStyle: { color: '#3b82f6' }
+                        },
+                        {
+                            name: '排放',
+                            type: 'bar',
+                            data: d.emission || [],
+                            itemStyle: { color: '#ef4444' }
+                        },
+                        {
+                            name: '延迟',
+                            type: 'line',
+                            yAxisIndex: 1,
+                            data: d.latency || [],
+                            lineStyle: { type: 'dashed', color: '#f59e0b' }
+                        }
+                    ]
+                });
+            } catch (e) { console.error('Case study chart error', e); }
+
+            // 4. Optimization (Heatmap)
+            initOptimizationChart();
+        }
+
+        window.addEventListener('resize', () => { Object.values(charts).forEach(c => c && c.resize()); });
+        document.addEventListener('DOMContentLoaded', fetchData);
+    </script>
+</body>
+</html>

@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>云服务碳排监控中心</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 自定义滚动条，更美观 */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+
+    <!-- 顶部导航栏 -->
+    <nav class="bg-slate-900 text-white shadow-xl sticky top-0 z-50 backdrop-blur-md bg-opacity-95">
+        <div class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="bg-green-500 p-2 rounded-lg">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-wide">企业级云服务碳排放监控平台</h1>
+                    <p class="text-xs text-slate-400">基于 Kafka 实时流与 Hive 数仓构建</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <span class="px-3 py-1 bg-green-900 text-green-300 text-xs rounded-full border border-green-700 animate-pulse">● 系统运行中</span>
+                <div class="text-sm font-mono text-slate-300" id="current-time">--:--:--</div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto p-6 space-y-8">
+
+        <!-- 1. 核心 KPI 指标卡 (顶部) -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- 碳排放卡片 -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-lg transition duration-300 relative overflow-hidden group">
+                <div class="absolute right-0 top-0 w-24 h-24 bg-red-50 rounded-bl-full -mr-4 -mt-4 transition group-hover:bg-red-100"></div>
+                <div class="relative">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="p-1.5 bg-red-100 text-red-600 rounded-md"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg></span>
+                        <h3 class="text-slate-500 text-sm font-bold uppercase tracking-wider">历史累计碳排放</h3>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span class="text-4xl font-black text-slate-800 tracking-tight" id="val-emission">---</span>
+                        <span class="text-sm text-slate-500 font-medium">kgCO₂e</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2">相当于 <span class="text-green-600 font-bold" id="val-trees">--</span> 棵树一年的吸收量 🌳</p>
+                </div>
+            </div>
+
+            <!-- 能耗卡片 -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-lg transition duration-300 relative overflow-hidden group">
+                <div class="absolute right-0 top-0 w-24 h-24 bg-yellow-50 rounded-bl-full -mr-4 -mt-4 transition group-hover:bg-yellow-100"></div>
+                <div class="relative">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="p-1.5 bg-yellow-100 text-yellow-600 rounded-md"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg></span>
+                        <h3 class="text-slate-500 text-sm font-bold uppercase tracking-wider">累计电力消耗</h3>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span class="text-4xl font-black text-slate-800 tracking-tight" id="val-energy">---</span>
+                        <span class="text-sm text-slate-500 font-medium">kWh</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2">主要来源: 弹性计算与 AI 训练</p>
+                </div>
+            </div>
+
+            <!-- 成本卡片 -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-lg transition duration-300 relative overflow-hidden group">
+                <div class="absolute right-0 top-0 w-24 h-24 bg-green-50 rounded-bl-full -mr-4 -mt-4 transition group-hover:bg-green-100"></div>
+                <div class="relative">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="p-1.5 bg-green-100 text-green-600 rounded-md"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg></span>
+                        <h3 class="text-slate-500 text-sm font-bold uppercase tracking-wider">预估运营成本</h3>
+                    </div>
+                    <div class="flex items-baseline gap-2">
+                        <span class="text-4xl font-black text-slate-800 tracking-tight" id="val-cost">---</span>
+                        <span class="text-sm text-slate-500 font-medium">USD</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2">基于标准目录价估算</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. 图表区域 (中段) -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- 趋势图 -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 lg:col-span-2">
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800">📅 碳排放与成本趋势分析</h3>
+                        <p class="text-xs text-slate-400">数据粒度：天 (Day) | 来源：ADS_DAILY_TREND</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <span class="flex items-center text-xs text-slate-500"><span class="w-3 h-3 rounded-full bg-red-500 mr-1"></span>排放量</span>
+                        <span class="flex items-center text-xs text-slate-500"><span class="w-3 h-3 rounded-full bg-emerald-500 mr-1"></span>成本</span>
+                    </div>
+                </div>
+                <div id="chart-trend" style="height: 380px;"></div>
+            </div>
+
+            <!-- 饼图 -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                <div class="mb-6">
+                    <h3 class="text-lg font-bold text-slate-800">🧩 各服务排放占比</h3>
+                    <p class="text-xs text-slate-400">识别高碳排放的云服务组件</p>
+                </div>
+                <div id="chart-pie" style="height: 380px;"></div>
+            </div>
+        </div>
+
+        <!-- 3. 排行榜 (底部) -->
+        <div class="grid grid-cols-1 gap-6">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                <div class="flex justify-between items-center mb-6 border-b border-slate-100 pb-4">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800">🏆 部门碳排放排行榜 (Top 10)</h3>
+                        <p class="text-xs text-slate-400">用于内部碳配额管理与问责</p>
+                    </div>
+                    <button class="px-3 py-1 text-xs bg-slate-100 hover:bg-slate-200 rounded text-slate-600 transition">导出报表</button>
+                </div>
+                <div id="chart-bar" style="height: 400px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="text-center text-slate-400 text-sm py-8 bg-white mt-8 border-t border-slate-100">
+        <p>© 2025 Cloud Carbon System. Powered by <span class="font-bold text-slate-600">Hive & FastAPI</span>.</p>
+    </footer>
+
+    <script>
+        // ==========================================
+        // 1. 汉化映射字典 (在此处维护所有翻译)
+        // ==========================================
+
+        // 服务名称映射
+        const serviceMap = {
+            'compute_engine': '弹性计算 (EC2)',
+            'cloud_storage': '对象存储 (S3/GCS)',
+            'cloud_sql': '云数据库 (RDS)',
+            'vertex_ai': 'AI 训练平台',
+            'bigquery': '大数据分析',
+            'kubernetes_engine': '容器服务 (K8s)',
+            'cloud_functions': '无服务器函数',
+            'app_engine': '应用引擎',
+            'networking': '网络传输',
+            'unknown': '未知服务'
+        };
+
+        // 部门名称映射 (假设 CSV 里是英文，这里转中文)
+        const ownerMap = {
+            'AI/ML Research Group': '人工智能研发部',
+            'Cloud Infrastructure': '云基础架构部',
+            'Digital Marketing': '数字营销部',
+            'Central Data Team': '中央数据中台',
+            'HR & People Analytics': '人力资源与分析',
+            'Finance Dept': '财务部',
+            'Backend Engineering': '后端工程组',
+            'Frontend Team': '前端体验组',
+            'Unknown Team': '未归属项目'
+        };
+
+        function translateService(key) { return serviceMap[key] || key; }
+        function translateOwner(key) { return ownerMap[key] || key; }
+        // 项目名称映射
+        const PROJECT_MAP = {
+            'proj-retail':    '零售分析项目',
+            'proj-hr':        '人力资源项目',
+            'proj-support':   '客户支持工具',
+            'proj-analytics': '数据分析项目',
+            'proj-sales':     '销售运营项目',
+            'proj-mlresearch':'AI研究项目',
+            'proj-app':       '客户App项目',
+            'proj-finance':   '财务风控项目',
+            'proj-infra':     '云基础架构项目',
+            'proj-marketing': '数字营销项目'
+        };
+            
+        // 区域名称映射
+        const REGION_MAP = {
+            'us-central1':          '美国中部 (爱荷华)',
+            'us-east1':             '美国东部 (南卡罗来纳)',
+            'europe-west1':         '欧洲西部 (比利时)',
+            'europe-north1':        '欧洲北部 (芬兰)',
+            'asia-east1':           '亚太东部 (台湾)',
+            'asia-northeast1':      '亚太东北 (东京)',
+            'asia-south1':          '亚太南部 (孟买)',
+            'me-central1':          '中东中部 (多哈)',
+            'australia-southeast1': '澳洲东南 (悉尼)',
+            'southamerica-east1':   '南美东部 (圣保罗)'
+        };
+        function tProject(k) { return PROJECT_MAP[k] || k; }
+        function tRegion(k)  { return REGION_MAP[k]  || k; }
+        function tService(k) { return serviceMap[k]  || k; }
+        function translateOwner(key) { return ownerMap[key] || key; }
+
+        // ==========================================
+        // 2. 初始化逻辑
+        // ==========================================
+
+        setInterval(() => {
+            document.getElementById('current-time').innerText = new Date().toLocaleString('zh-CN');
+        }, 1000);
+
+        const trendChart = echarts.init(document.getElementById('chart-trend'));
+        const pieChart = echarts.init(document.getElementById('chart-pie'));
+        const barChart = echarts.init(document.getElementById('chart-bar'));
+
+        window.onresize = () => {
+            trendChart.resize();
+            pieChart.resize();
+            barChart.resize();
+        };
+
+        async function loadDashboard() {
+            try {
+                // 1. 加载汇总数据
+                const summaryRes = await axios.get('/api/summary');
+                if(summaryRes.data) {
+                    const emission = summaryRes.data.total_emission;
+                    document.getElementById('val-emission').innerText = Math.floor(emission).toLocaleString();
+                    document.getElementById('val-energy').innerText = Math.floor(summaryRes.data.total_energy).toLocaleString();
+                    document.getElementById('val-cost').innerText = summaryRes.data.total_cost.toLocaleString('en-US', {style: 'currency', currency: 'USD'});
+
+                    // 计算等效植树量 (假设一棵树一年吸收 18kg CO2)
+                    const trees = Math.floor(emission / 18);
+                    document.getElementById('val-trees').innerText = trees.toLocaleString();
+                }
+
+                // 2. 加载趋势图
+                const trendRes = await axios.get('/api/trend');
+                trendChart.setOption({
+                    tooltip: {
+                        trigger: 'axis',
+                        backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                        textStyle: { color: '#333' }
+                    },
+                    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                    legend: { data: ['碳排放量 (kg)', '运营成本 ($)'], bottom: 0 },
+                    xAxis: {
+                        type: 'category',
+                        data: trendRes.data.dates,
+                        boundaryGap: false,
+                        axisLine: { lineStyle: { color: '#cbd5e1' } },
+                        axisLabel: { color: '#64748b' }
+                    },
+                    yAxis: [
+                        {
+                            type: 'value',
+                            name: '排放 (kg)',
+                            position: 'left',
+                            splitLine: { lineStyle: { type: 'dashed', color: '#f1f5f9' } }
+                        },
+                        {
+                            type: 'value',
+                            name: '成本 ($)',
+                            position: 'right',
+                            splitLine: { show: false }
+                        }
+                    ],
+                    series: [
+                        {
+                            name: '碳排放量 (kg)',
+                            type: 'line',
+                            smooth: true,
+                            data: trendRes.data.values,
+                            itemStyle: { color: '#ef4444' },
+                            areaStyle: {
+                                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                    { offset: 0, color: 'rgba(239, 68, 68, 0.5)' },
+                                    { offset: 1, color: 'rgba(239, 68, 68, 0.0)' }
+                                ])
+                            },
+                            yAxisIndex: 0
+                        },
+                        {
+                            name: '运营成本 ($)',
+                            type: 'line',
+                            smooth: true,
+                            data: trendRes.data.costs,
+                            itemStyle: { color: '#10b981' },
+                            lineStyle: { width: 3, type: 'dotted' },
+                            yAxisIndex: 1
+                        }
+                    ]
+                });
+
+                // 3. 加载饼图 (带汉化)
+                const distRes = await axios.get('/api/distribution');
+                const pieData = distRes.data.map(item => ({
+                    name: translateService(item.name),
+                    value: item.value
+                }));
+
+                pieChart.setOption({
+                    color: ['#3b82f6', '#8b5cf6', '#ec4899', '#f43f5e', '#f59e0b', '#10b981'],
+                    tooltip: { trigger: 'item', formatter: '{b}: {c} kg ({d}%)' },
+                    legend: {
+                        orient: 'vertical',
+                        left: 'left',
+                        textStyle: { color: '#64748b' }
+                    },
+                    series: [{
+                        name: '碳排放来源',
+                        type: 'pie',
+                        radius: ['50%', '70%'],
+                        center: ['60%', '50%'],
+                        avoidLabelOverlap: false,
+                        itemStyle: { borderRadius: 10, borderColor: '#fff', borderWidth: 2 },
+                        label: { show: false, position: 'center' },
+                        emphasis: {
+                            label: { show: true, fontSize: 16, fontWeight: 'bold' }
+                        },
+                        data: pieData
+                    }]
+                });
+
+                // 4. 加载排行榜 (带汉化)
+                const rankRes = await axios.get('/api/ranking');
+                // 汉化部门名称
+                const translatedNames = rankRes.data.names.map(translateOwner).reverse();
+                const values = rankRes.data.values.reverse();
+
+                barChart.setOption({
+                    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                    xAxis: { type: 'value', name: '总排放 (kgCO₂)' },
+                    yAxis: { type: 'category', data: translatedNames },
+                    series: [{
+                        name: '排放量',
+                        type: 'bar',
+                        data: values,
+                        barWidth: '60%',
+                        itemStyle: {
+                            color: new echarts.graphic.LinearGradient(1, 0, 0, 0, [
+                                { offset: 0, color: '#6366f1' },
+                                { offset: 1, color: '#a5b4fc' }
+                            ]),
+                            borderRadius: [0, 4, 4, 0]
+                        },
+                        label: { show: true, position: 'right', formatter: '{c} kg' }
+                    }]
+                });
+
+            } catch (error) {
+                console.error(error);
+                alert('数据加载失败，请检查后端服务！');
+            }
+        }
+
+        loadDashboard();
+    </script>
+</body>
+</html>

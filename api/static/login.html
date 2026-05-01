@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户登录 - 云服务碳排放监控系统</title>
+    <!-- 引入 Tailwind CSS 进行快速样式布局 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Axios 用于发送网络请求 -->
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body class="bg-slate-900 flex items-center justify-center h-screen bg-[url('https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=2072&auto=format&fit=crop')] bg-cover bg-center">
+
+    <!-- 背景遮罩，让文字更清晰 -->
+    <div class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+
+    <!-- 登录卡片容器 -->
+    <div class="relative z-10 w-full max-w-md bg-white/10 p-8 rounded-2xl shadow-2xl border border-white/20 backdrop-blur-md">
+        <!-- 标题区域 -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-white mb-2 tracking-wide">Carbon Cloud</h1>
+            <p class="text-slate-300 text-sm">企业级云服务碳排放数据监控平台</p>
+        </div>
+
+        <!-- 顶部切换按钮 (登录/注册) -->
+        <div class="flex mb-6 bg-black/20 rounded-lg p-1">
+            <button onclick="switchTab('login')" id="tab-login" class="flex-1 py-2 text-sm font-medium rounded-md text-white bg-blue-600 shadow-sm transition duration-200">登录</button>
+            <button onclick="switchTab('register')" id="tab-register" class="flex-1 py-2 text-sm font-medium rounded-md text-slate-300 hover:text-white transition duration-200">注册</button>
+        </div>
+
+        <!-- 登录表单 -->
+        <form id="form-login" class="space-y-5" onsubmit="handleLogin(event)">
+            <div>
+                <label class="block text-slate-300 text-xs uppercase font-bold mb-2">用户名</label>
+                <input type="text" id="login-user" class="w-full px-4 py-3 rounded-lg bg-black/20 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition" placeholder="请输入用户名 (如 admin)" required>
+            </div>
+            <div>
+                <label class="block text-slate-300 text-xs uppercase font-bold mb-2">密码</label>
+                <input type="password" id="login-pwd" class="w-full px-4 py-3 rounded-lg bg-black/20 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition" placeholder="******" required>
+            </div>
+            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg shadow-lg hover:shadow-blue-500/30 transition transform hover:-translate-y-0.5">
+                立即登录
+            </button>
+        </form>
+
+        <!-- 注册表单 (默认隐藏) -->
+        <form id="form-register" class="space-y-5 hidden" onsubmit="handleRegister(event)">
+            <div>
+                <label class="block text-slate-300 text-xs uppercase font-bold mb-2">设置用户名</label>
+                <input type="text" id="reg-user" class="w-full px-4 py-3 rounded-lg bg-black/20 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-green-500 transition" placeholder="例如: user01" required>
+            </div>
+            <div>
+                <label class="block text-slate-300 text-xs uppercase font-bold mb-2">真实姓名</label>
+                <input type="text" id="reg-name" class="w-full px-4 py-3 rounded-lg bg-black/20 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-green-500 transition" placeholder="例如: 王小明" required>
+            </div>
+            <div>
+                <label class="block text-slate-300 text-xs uppercase font-bold mb-2">设置密码</label>
+                <input type="password" id="reg-pwd" class="w-full px-4 py-3 rounded-lg bg-black/20 border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-green-500 transition" placeholder="******" required>
+            </div>
+            <button type="submit" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-3 rounded-lg shadow-lg hover:shadow-green-500/30 transition transform hover:-translate-y-0.5">
+                注册新账户
+            </button>
+        </form>
+
+        <!-- 底部版权信息 -->
+        <p class="mt-8 text-center text-xs text-slate-400 opacity-60">© 2025 Cloud Carbon Monitor System</p>
+    </div>
+
+    <!-- JavaScript 交互逻辑 -->
+    <script>
+        // 切换登录/注册面板
+        function switchTab(tab) {
+            if(tab === 'login') {
+                document.getElementById('form-login').classList.remove('hidden');
+                document.getElementById('form-register').classList.add('hidden');
+                // 更新按钮样式
+                document.getElementById('tab-login').className = "flex-1 py-2 text-sm font-medium rounded-md text-white bg-blue-600 shadow-sm transition";
+                document.getElementById('tab-register').className = "flex-1 py-2 text-sm font-medium rounded-md text-slate-300 hover:text-white transition";
+            } else {
+                document.getElementById('form-login').classList.add('hidden');
+                document.getElementById('form-register').classList.remove('hidden');
+                // 更新按钮样式
+                document.getElementById('tab-login').className = "flex-1 py-2 text-sm font-medium rounded-md text-slate-300 hover:text-white transition";
+                document.getElementById('tab-register').className = "flex-1 py-2 text-sm font-medium rounded-md text-white bg-green-600 shadow-sm transition";
+            }
+        }
+
+        // 处理登录逻辑
+        async function handleLogin(e) {
+            e.preventDefault(); // 阻止表单默认提交
+            const username = document.getElementById('login-user').value;
+            const password = document.getElementById('login-pwd').value;
+
+            try {
+                // 发送 POST 请求给后端
+                const res = await axios.post('/api/login', { username, password });
+
+                // 登录成功，把用户信息存到浏览器本地存储 (LocalStorage)
+                localStorage.setItem('user', JSON.stringify(res.data));
+
+                // 提示并跳转
+                // alert('登录成功！欢迎回来，' + res.data.full_name);
+                window.location.href = '/system'; // 跳转到系统主页
+            } catch (err) {
+                console.error(err);
+                alert('登录失败: ' + (err.response?.data?.detail || '无法连接服务器'));
+            }
+        }
+
+        // 处理注册逻辑
+        async function handleRegister(e) {
+            e.preventDefault();
+            const username = document.getElementById('reg-user').value;
+            const full_name = document.getElementById('reg-name').value;
+            const password = document.getElementById('reg-pwd').value;
+
+            try {
+                await axios.post('/api/register', { username, password, full_name });
+                alert('注册成功！请切换到登录页进行登录。');
+                switchTab('login'); // 自动切回登录页
+            } catch (err) {
+                alert('注册失败: ' + (err.response?.data?.detail || '用户可能已存在'));
+            }
+        }
+    </script>
+</body>
+</html>

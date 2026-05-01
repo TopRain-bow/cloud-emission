@@ -1,0 +1,125 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>应用场景 - Carbon OS</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--o:#818cf8;--od:#6366f1;--g:rgba(12,8,40,.5);--b:rgba(139,92,246,.28);--t:#e2e8f0;--m:#a5b4fc;}
+*{box-sizing:border-box;}body{font-family:"Noto Sans SC",sans-serif;margin:0;
+background:#020616;}
+@keyframes bg{from{opacity:1}to{opacity:1}}
+body::before{content:"";position:fixed;inset:0;background:url("https://upload.wikimedia.org/wikipedia/commons/3/3f/Hubble_ultra_deep_field.jpg") center/cover no-repeat;pointer-events:none;z-index:0;}body::after{content:"";position:fixed;inset:0;background:linear-gradient(135deg,rgba(3,1,18,.87),rgba(12,4,40,.78),rgba(18,5,42,.72));pointer-events:none;z-index:0;}
+body>*{position:relative;z-index:2;}
+.glass{background:rgba(10,6,40,.58);border:1px solid rgba(139,92,246,.24);backdrop-filter:blur(22px);border-radius:20px;box-shadow:0 0 40px rgba(99,102,241,.06);}
+.lg-wrap{position:relative;display:flex;overflow:hidden;box-shadow:0 8px 32px rgba(99,102,241,.18);}
+.lg-e{position:absolute;inset:0;z-index:0;backdrop-filter:blur(12px);filter:url(#gd);isolation:isolate;}
+.lg-t{position:absolute;inset:0;z-index:1;background:rgba(5,3,25,.62);}
+.lg-s{position:absolute;inset:0;z-index:2;box-shadow:inset 1px 1px 0 rgba(139,92,246,.22),inset -1px -1px 0 rgba(56,189,248,.1);}
+.lg-c{z-index:3;}
+.nav-a{font-size:13px;font-weight:500;color:#c4c9f5;padding:6px 12px;border-radius:18px;transition:.2s;text-decoration:none;white-space:nowrap;}
+.nav-a:hover{background:rgba(99,102,241,.18);color:#a5b4fc;}.nav-a.on{background:linear-gradient(135deg,#6366f1,#818cf8);color:#fff;box-shadow:0 2px 12px rgba(99,102,241,.4);}
+.card{background:var(--g);border:1px solid var(--b);backdrop-filter:blur(14px);border-radius:18px;padding:24px;transition:all .25s;}
+.card:hover{background:rgba(255,255,255,.42);transform:translateY(-3px);}
+@keyframes fu{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);}}</style></head><body>
+<svg style="display:none"><filter id="gd" x="0%" y="0%" width="100%" height="100%" filterUnits="objectBoundingBox"><feTurbulence type="fractalNoise" baseFrequency="0.001 0.005" numOctaves="1" seed="17" result="t"/><feComponentTransfer in="t" result="m"><feFuncR type="gamma" amplitude="1" exponent="10" offset="0.5"/><feFuncG type="gamma" amplitude="0" exponent="1" offset="0"/><feFuncB type="gamma" amplitude="0" exponent="1" offset="0.5"/></feComponentTransfer><feGaussianBlur in="t" stdDeviation="3" result="s"/><feSpecularLighting in="s" surfaceScale="5" specularConstant="1" specularExponent="100" lighting-color="white" result="l"><fePointLight x="-200" y="-200" z="300"/></feSpecularLighting><feComposite in="l" operator="arithmetic" k1="0" k2="1" k3="1" k4="0"/><feDisplacementMap in="SourceGraphic" in2="s" scale="200" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<nav style="position:sticky;top:10px;z-index:100;padding:0 20px;">
+  <div class="lg-wrap" style="border-radius:28px;max-width:1100px;margin:0 auto;">
+    <div class="lg-e"></div><div class="lg-t"></div><div class="lg-s"></div>
+    <div class="lg-c" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 20px;gap:10px;">
+      <a href="/" style="display:flex;align-items:center;gap:8px;text-decoration:none;">
+        <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#e879f9,#d946ef);display:flex;align-items:center;justify-content:center;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+        <span style="font-weight:900;font-size:15px;color:#a5b4fc;">Carbon OS</span>
+      </a>
+      <div style="display:flex;gap:2px;flex-wrap:wrap;"><a href="/" class="nav-a">首页</a><a href="/papers" class="nav-a">使用说明</a><a href="/scenarios" class="nav-a on">应用场景</a><a href="/overview" class="nav-a">系统概述</a><a href="/features" class="nav-a">核心功能</a><a href="/visual" class="nav-a">可视化展示</a></div>
+      <div id="nav-auth" style="flex-shrink:0;"></div>
+    </div>
+  </div>
+</nav>
+<main style="max-width:1000px;margin:28px auto;padding:0 24px 48px;">
+  <div style="font-size:11px;color:#d946ef;letter-spacing:.1em;margin-bottom:6px;">// APPLICATION SCENARIOS</div>
+  <h1 style="font-size:28px;font-weight:900;color:#e2e8f0;margin:0 0 24px;">应用场景</h1>
+  <div id="scenarios-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px;">
+    <div class="card" style="display:flex;align-items:center;justify-content:center;min-height:160px;"><span style="opacity:.4;font-size:13px;">加载中...</span></div>
+  </div>
+</main>
+<script>
+function initAuth(){try{var u=JSON.parse(localStorage.getItem('user')||'{}');var el=document.getElementById('nav-auth');if(u.username){el.innerHTML='<div style="display:flex;align-items:center;gap:8px;"><div style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#e879f9,#d946ef);display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:13px;">'+(u.full_name||u.username).charAt(0).toUpperCase()+'</div><span style="font-size:13px;font-weight:600;color:#e2e8f0;">'+(u.full_name||u.username)+'</span></div>';}else{el.innerHTML='<a href="/login" style="padding:8px 18px;border-radius:22px;font-size:13px;font-weight:700;background:linear-gradient(135deg,#e879f9,#d946ef);color:#fff;text-decoration:none;">登录/注册</a>';}}catch(e){}}
+async function loadScenarios(){
+  var grid=document.getElementById('scenarios-grid');
+  try{
+    var r=await axios.get('/api/home/pages?key=scenarios');
+    var items=r.data||[];
+    if(!items.length){
+      // 无数据时显示默认静态卡片
+      var defaults=[
+        {icon:'🏭',color:'#e879f9',title:'企业碳核算',content:'为企业提供云资源消耗到CO₂排放的全链路量化，支持多云环境统一核算，满足碳信息披露要求。'},
+        {icon:'🖥️',color:'#0ea5e9',title:'数据中心优化',content:'实时监控PUE指标，识别能耗热点，AI驱动优化建议，有效降低运营碳成本与电力消耗。'},
+        {icon:'🌿',color:'#22c55e',title:'绿色认证支撑',content:'提供ISO 14064合规碳排放数据，支持绿色云服务认证与ESG报告自动生成。'},
+        {icon:'🔔',color:'#a855f7',title:'智能预警归因',content:'机器学习异常检测，自动归因分析排放超标原因，多维预警通知保障碳目标达成。'},
+        {icon:'🔬',color:'#ec4899',title:'科研数据支撑',content:'为高校科研团队提供真实云平台碳排放数据集，支撑双碳领域学术研究与模型验证。'},
+        {icon:'📋',color:'#f59e0b',title:'政策合规报告',content:'一键生成符合国家双碳政策要求的合规报告，助力企业应对监管审查与碳交易。'}
+      ];
+      grid.innerHTML=defaults.map(function(d,i){
+        return '<div class="card" style="animation:fu .5s ease-out '+(i*0.08)+'s both;">'
+          +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">'
+          +'<div style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,'+d.color+','+d.color+'aa);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">'+d.icon+'</div>'
+          +'<div style="font-size:13px;font-weight:800;color:#d946ef;">'+('[0'+(i+1)+'] ')+d.title+'</div>'
+          +'</div>'
+          +'<div style="font-size:13px;color:#94a3c8;line-height:1.7;">'+d.content+'</div>'
+          +'</div>';
+      }).join('');
+      return;
+    }
+    grid.innerHTML=items.map(function(item,i){
+      var imgSection=item.image_url
+        ?'<div style="margin:-24px -24px 16px;border-radius:18px 18px 0 0;overflow:hidden;height:160px;"><img src="'+item.image_url+'" style="width:100%;height:100%;object-fit:cover;"></div>'
+        :'<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><div style="width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,'+(item.color||'#e879f9')+','+(item.color||'#e879f9')+'aa);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">'+(item.icon||'📌')+'</div></div>';
+      return '<div class="card" style="animation:fu .5s ease-out '+(i*0.08)+'s both;">'
+        +imgSection
+        +'<div style="font-size:13px;font-weight:800;color:'+(item.color||'#d946ef')+';margin-bottom:8px;">['+String(i+1).padStart(2,'0')+'] '+item.title+'</div>'
+        +'<div style="font-size:13px;color:#94a3c8;line-height:1.7;">'+(item.content||'')+'</div>'
+        +'</div>';
+    }).join('');
+  }catch(e){
+    console.error('loadScenarios error',e);
+    grid.innerHTML='<div class="card"><p style="opacity:.5;font-size:13px;">加载失败，请刷新重试</p></div>';
+  }
+}
+document.addEventListener('DOMContentLoaded',function(){initAuth();loadScenarios();});
+</script><canvas id="star-canvas" style="position:fixed;inset:0;z-index:1;pointer-events:none;"></canvas>
+<script>
+(function(){
+  var cv=document.getElementById('star-canvas');
+  var ctx=cv.getContext('2d');
+  var stars=[],W,H;
+  function resize(){W=cv.width=window.innerWidth;H=cv.height=window.innerHeight;}
+  resize();window.addEventListener('resize',resize);
+  for(var i=0;i<280;i++)stars.push({x:Math.random(),y:Math.random(),r:Math.random()*1.5+0.2,a:Math.random(),da:0.003+Math.random()*0.007,spd:0.00006+Math.random()*0.00012});
+  var nc=[
+    {x:.15,y:.25,r:260,c:'rgba(232,121,249,'},
+    {x:.75,y:.20,r:200,c:'rgba(217,70,239,'},
+    {x:.50,y:.72,r:300,c:'rgba(139,92,246,'},
+    {x:.88,y:.60,r:180,c:'rgba(232,121,249,'},
+    {x:.05,y:.78,r:160,c:'rgba(217,70,239,'}
+  ];
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    nc.forEach(function(n){
+      var g=ctx.createRadialGradient(n.x*W,n.y*H,0,n.x*W,n.y*H,n.r);
+      g.addColorStop(0,n.c+'0.09)');g.addColorStop(0.5,n.c+'0.04)');g.addColorStop(1,n.c+'0)');
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(n.x*W,n.y*H,n.r,0,Math.PI*2);ctx.fill();
+    });
+    stars.forEach(function(s){
+      s.a+=s.da;if(s.a>1||s.a<0)s.da*=-1;
+      s.y-=s.spd;if(s.y<0){s.y=1;s.x=Math.random();}
+      ctx.save();ctx.globalAlpha=s.a*0.85;ctx.fillStyle='#fff';
+      ctx.shadowBlur=s.r>1.1?3:0;ctx.shadowColor='rgba(200,210,255,0.7)';
+      ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r,0,Math.PI*2);ctx.fill();ctx.restore();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+</script>
+</body></html>

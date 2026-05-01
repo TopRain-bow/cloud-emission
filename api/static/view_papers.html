@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>使用说明 - Carbon OS</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--o:#38bdf8;--od:#0ea5e9;--sky:#0ea5e9;--g:rgba(12,8,42,.52);--b:rgba(20,12,60,.6);--t:#e2e8f0;--m:#94a3c8;}
+*{box-sizing:border-box;}body{font-family:"Noto Sans SC",sans-serif;margin:0;min-height:100vh;
+background:#020616;}
+@keyframes bg{from{opacity:1}to{opacity:1}}
+body::before{content:"";position:fixed;inset:0;background:url("https://upload.wikimedia.org/wikipedia/commons/c/c3/NGC_4414_%28NASA-med%29.jpg") center/cover no-repeat;pointer-events:none;z-index:0;}body::after{content:"";position:fixed;inset:0;background:linear-gradient(135deg,rgba(2,1,18,.88),rgba(8,4,35,.80),rgba(4,12,45,.74));pointer-events:none;z-index:0;}
+body>*{position:relative;z-index:2;}
+.glass{background:rgba(10,6,40,.58);border:1px solid rgba(139,92,246,.24);backdrop-filter:blur(22px);border-radius:20px;box-shadow:0 0 40px rgba(99,102,241,.06);}
+.lg-wrap{position:relative;display:flex;overflow:hidden;box-shadow:0 8px 32px rgba(99,102,241,.18);}
+.lg-e{position:absolute;inset:0;z-index:0;backdrop-filter:blur(12px);filter:url(#gd);isolation:isolate;}
+.lg-t{position:absolute;inset:0;z-index:1;background:rgba(5,3,25,.62);}
+.lg-s{position:absolute;inset:0;z-index:2;box-shadow:inset 1px 1px 0 rgba(139,92,246,.22),inset -1px -1px 0 rgba(56,189,248,.1);}
+.lg-c{z-index:3;}
+.nav-a{font-size:13px;font-weight:500;color:#c4c9f5;padding:6px 12px;border-radius:18px;transition:.2s;text-decoration:none;white-space:nowrap;}
+.nav-a:hover{background:rgba(99,102,241,.18);color:#a5b4fc;}
+.btn{padding:9px 18px;background:linear-gradient(135deg,var(--o),var(--od));color:#fff;font-size:13px;font-weight:700;border:none;border-radius:10px;cursor:pointer;box-shadow:0 4px 12px rgba(99,102,241,.3);transition:.2s;}
+.btn:hover{transform:translateY(-1px);}
+.btn.sec{background:rgba(20,12,60,.6);color:var(--t);box-shadow:none;border:1px solid var(--b);}
+.btn.del{background:linear-gradient(135deg,#ef4444,#dc2626);box-shadow:0 4px 12px rgba(239,68,68,.3);}
+.inp{background:rgba(20,12,60,.6);border:1.5px solid var(--b);border-radius:10px;padding:9px 12px;font-size:13px;color:var(--t);font-family:inherit;}
+.inp:focus{outline:none;border-color:var(--o);}
+.ac{border-radius:14px;padding:15px 17px;background:var(--g);border:1px solid var(--b);backdrop-filter:blur(12px);border-left:4px solid var(--sky);margin-bottom:0;}
+.ac.w{border-left-color:#f59e0b;}.ac.d{border-left-color:#ef4444;}.ac.s{border-left-color:#22c55e;}.ac.i{border-left-color:var(--sky);}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.3);backdrop-filter:blur(4px);z-index:200;display:flex;align-items:center;justify-content:center;}
+.modal{background:rgba(255,243,226,.96);border:1px solid var(--b);border-radius:22px;padding:28px;width:90%;max-width:500px;}
+</style></head>
+<body>
+<svg style="display:none"><filter id="gd" x="0%" y="0%" width="100%" height="100%" filterUnits="objectBoundingBox"><feTurbulence type="fractalNoise" baseFrequency="0.001 0.005" numOctaves="1" seed="17" result="t"/><feComponentTransfer in="t" result="m"><feFuncR type="gamma" amplitude="1" exponent="10" offset="0.5"/><feFuncG type="gamma" amplitude="0" exponent="1" offset="0"/><feFuncB type="gamma" amplitude="0" exponent="1" offset="0.5"/></feComponentTransfer><feGaussianBlur in="t" stdDeviation="3" result="s"/><feSpecularLighting in="s" surfaceScale="5" specularConstant="1" specularExponent="100" lighting-color="white" result="l"><fePointLight x="-200" y="-200" z="300"/></feSpecularLighting><feComposite in="l" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="li"/><feDisplacementMap in="SourceGraphic" in2="s" scale="200" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<nav style="position:sticky;top:10px;z-index:100;padding:0 20px;">
+  <div class="lg-wrap" style="border-radius:28px;max-width:1100px;margin:0 auto;">
+    <div class="lg-e"></div><div class="lg-t"></div><div class="lg-s"></div>
+    <div class="lg-c" style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 20px;gap:10px;">
+      <a href="/" style="display:flex;align-items:center;gap:8px;text-decoration:none;">
+        <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#38bdf8,#0ea5e9);display:flex;align-items:center;justify-content:center;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+        <span style="font-weight:900;font-size:15px;color:#a5b4fc;">Carbon OS</span>
+      </a>
+      <div style="display:flex;gap:2px;flex-wrap:wrap;">
+        <a href="/" class="nav-a">首页</a><a href="/papers" class="nav-a on">使用说明</a>
+        <a href="/scenarios" class="nav-a">应用场景</a><a href="/overview" class="nav-a">系统概述</a>
+        <a href="/features" class="nav-a">核心功能</a><a href="/visual" class="nav-a">可视化展示</a>
+      </div>
+      <div id="nav-auth" style="flex-shrink:0;"></div>
+    </div>
+  </div>
+</nav><main style="max-width:960px;margin:28px auto;padding:0 24px;"><div class="glass" style="padding:28px 32px;"><div style="margin-bottom:18px;"><div style="font-size:11px;color:#0ea5e9;letter-spacing:.1em;margin-bottom:4px;">// SYSTEM DOCS</div><h1 style="font-size:26px;font-weight:900;color:#e2e8f0;margin:0 0 14px;">使用说明</h1><div style="display:flex;gap:10px;flex-wrap:wrap;"><input id="sq" type="text" class="inp" placeholder="搜索标题/关键词..." style="flex:1;min-width:200px;" oninput="doFilter()"><select id="yr" class="inp" style="width:120px;" onchange="doFilter()"><option value="">全部年份</option></select></div></div><div style="font-size:12px;color:#94a3c8;margin-bottom:12px;">共<span id="tot">0</span>篇</div><div id="pl" style="display:flex;flex-direction:column;gap:12px;"></div><div id="pgn" style="display:flex;gap:6px;justify-content:center;margin-top:20px;flex-wrap:wrap;"></div></div></main>
+<style>
+.pc{display:flex;align-items:flex-start;gap:14px;padding:18px 20px;border-radius:16px;background:rgba(255,255,255,.26);border:1px solid rgba(20,12,60,.6);backdrop-filter:blur(14px);cursor:pointer;transition:all .25s;}
+.pc:hover{background:rgba(255,255,255,.42);border-color:#7c3aed;transform:translateX(3px);}
+.pn{min-width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.kw{font-size:10px;padding:2px 7px;border-radius:10px;background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.2);color:#6d28d9;}
+.pgb{padding:6px 12px;border-radius:9px;font-size:12px;font-weight:600;background:rgba(255,255,255,.26);border:1px solid rgba(20,12,60,.6);color:#e2e8f0;cursor:pointer;transition:.2s;}
+.pgb:hover,.pgb.on{background:#38bdf8;color:#fff;border-color:#38bdf8;}
+.inp{background:rgba(20,12,60,.6);border:1.5px solid rgba(20,12,60,.6);border-radius:10px;padding:9px 12px;font-size:13px;color:#e2e8f0;font-family:inherit;}
+.inp:focus{outline:none;border-color:#38bdf8;}
+</style>
+<script>
+axios.defaults.baseURL="";
+function initAuth(){try{const u=JSON.parse(localStorage.getItem('user')||'{}');const el=document.getElementById('nav-auth');if(u.username){el.innerHTML=`<div style="display:flex;align-items:center;gap:8px;"><div style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#38bdf8,#0ea5e9);display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:13px;">${(u.full_name||u.username).charAt(0).toUpperCase()}</div><span style="font-size:13px;font-weight:600;color:#e2e8f0;">${u.full_name||u.username}</span></div>`;}else{el.innerHTML='<a href="/login" style="padding:8px 18px;border-radius:22px;font-size:13px;font-weight:700;background:linear-gradient(135deg,#38bdf8,#0ea5e9);color:#fff;text-decoration:none;">登录/注册</a>';}}catch(e){}}
+let all=[],filt=[],pg=1;const PER=10;
+async function load(){try{const r=await axios.get('/api/home/papers?page=1&size=200');all=r.data.items||[];const yrs=[...new Set(all.map(p=>p.pub_year).filter(Boolean))].sort((a,b)=>b-a);const ys=document.getElementById('yr');yrs.forEach(y=>{const o=document.createElement('option');o.value=y;o.textContent=y+'年';ys.appendChild(o);});doFilter();}catch(e){console.error(e);}}
+function doFilter(){const q=document.getElementById('sq').value.toLowerCase();const yr=document.getElementById('yr').value;filt=all.filter(p=>{const s=(p.title+' '+(p.authors||'')+' '+(p.keywords||'')).toLowerCase();return(!q||s.includes(q))&&(!yr||String(p.pub_year)===yr);});pg=1;document.getElementById('tot').textContent=filt.length;render();}
+function render(){const sl=filt.slice((pg-1)*PER,pg*PER);const tot=Math.ceil(filt.length/PER);
+document.getElementById('pl').innerHTML=sl.length?sl.map((p,i)=>{const n=(pg-1)*PER+i+1;const kws=(p.keywords||'').split(/[,，;；]/).filter(Boolean).slice(0,4);
+return `<div class="pc" onclick="window.open('/paper/${p.id}','_blank')"><div class="pn">${n}</div><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:700;color:#e2e8f0;line-height:1.4;margin-bottom:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${p.title}</div><div style="font-size:11px;color:#94a3c8;margin-bottom:5px;">${p.authors||''} ${p.pub_year?'· '+p.pub_year:''} ${p.journal?'| '+p.journal:''}</div><div style="font-size:12px;color:#94a3c8;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:6px;">${p.abstract||'暂无摘要'}</div><div style="display:flex;flex-wrap:wrap;gap:4px;">${kws.map(k=>`<span class="kw">${k.trim()}</span>`).join('')}</div></div><span style="font-size:10px;color:#7c3aed;white-space:nowrap;margin-top:3px;">READ →</span></div>`;
+}).join(''):'<div style="padding:40px;text-align:center;color:#94a3c8;">暂无论文</div>';
+document.getElementById('pgn').innerHTML=tot<=1?'':Array.from({length:tot},(_,i)=>`<button class="pgb${i+1===pg?' on':''}" onclick="goPage(${i+1})">${i+1}</button>`).join('');}
+function goPage(p){pg=p;render();window.scrollTo(0,0);}
+document.addEventListener('DOMContentLoaded',()=>{initAuth();load();});
+</script><canvas id="star-canvas" style="position:fixed;inset:0;z-index:1;pointer-events:none;"></canvas>
+<script>
+(function(){
+  var cv=document.getElementById('star-canvas');
+  var ctx=cv.getContext('2d');
+  var stars=[],W,H;
+  function resize(){W=cv.width=window.innerWidth;H=cv.height=window.innerHeight;}
+  resize();window.addEventListener('resize',resize);
+  for(var i=0;i<280;i++)stars.push({x:Math.random(),y:Math.random(),r:Math.random()*1.5+0.2,a:Math.random(),da:0.003+Math.random()*0.007,spd:0.00006+Math.random()*0.00012});
+  var nc=[
+    {x:.15,y:.25,r:260,c:'rgba(56,189,248,'},
+    {x:.75,y:.20,r:200,c:'rgba(14,165,233,'},
+    {x:.50,y:.72,r:300,c:'rgba(99,102,241,'},
+    {x:.88,y:.60,r:180,c:'rgba(56,189,248,'},
+    {x:.05,y:.78,r:160,c:'rgba(14,165,233,'}
+  ];
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    nc.forEach(function(n){
+      var g=ctx.createRadialGradient(n.x*W,n.y*H,0,n.x*W,n.y*H,n.r);
+      g.addColorStop(0,n.c+'0.09)');g.addColorStop(0.5,n.c+'0.04)');g.addColorStop(1,n.c+'0)');
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(n.x*W,n.y*H,n.r,0,Math.PI*2);ctx.fill();
+    });
+    stars.forEach(function(s){
+      s.a+=s.da;if(s.a>1||s.a<0)s.da*=-1;
+      s.y-=s.spd;if(s.y<0){s.y=1;s.x=Math.random();}
+      ctx.save();ctx.globalAlpha=s.a*0.85;ctx.fillStyle='#fff';
+      ctx.shadowBlur=s.r>1.1?3:0;ctx.shadowColor='rgba(200,210,255,0.7)';
+      ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r,0,Math.PI*2);ctx.fill();ctx.restore();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+</script>
+</body></html>

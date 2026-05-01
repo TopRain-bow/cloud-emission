@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>模型3：碳感知工作负载调度推荐</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800;900&display=swap');
+    :root{--line:rgba(99,102,241,.22);--panel:linear-gradient(160deg,rgba(8,8,28,.92),rgba(14,12,42,.84));--text:#e0e7ff;--muted:#a5b4fc;}
+    body{margin:0;color:var(--text);min-height:100vh;font-family:"Lexend","Noto Sans SC",system-ui,sans-serif;
+      background:radial-gradient(circle at 6% 0%,rgba(99,102,241,.18),transparent 36%),
+                 radial-gradient(circle at 94% 6%,rgba(139,92,246,.20),transparent 34%),
+                 radial-gradient(circle at 72% 98%,rgba(67,56,202,.16),transparent 32%),
+                 linear-gradient(136deg,#02020f 0%,#080820 44%,#0e0a2a 100%);}
+    .glass{background:var(--panel);border:1px solid var(--line);box-shadow:0 18px 48px rgba(2,2,20,.48),inset 0 1px 0 rgba(255,255,255,.05);backdrop-filter:blur(20px);}
+    .pill{border:1px solid var(--line);background:rgba(14,12,40,.62);}
+    .label{color:var(--muted);font-size:12px;margin-bottom:6px;display:block;}
+    .tag{display:inline-flex;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;}
+    .g{background:rgba(16,185,129,.18);color:#6ee7b7;} .o{background:rgba(245,158,11,.16);color:#fcd34d;}
+    .r{background:rgba(239,68,68,.16);color:#fca5a5;}   .b{background:rgba(99,102,241,.18);color:#c7d2fe;}
+    .p{background:rgba(139,92,246,.18);color:#ddd6fe;}  .c{background:rgba(6,182,212,.14);color:#a5f3fc;}
+    input,select{width:100%;padding:10px 12px;border-radius:10px;background:rgba(8,8,28,.8);border:1px solid var(--line);color:var(--text);transition:border-color .2s,box-shadow .2s;font-family:inherit;}
+    input:focus,select:focus{outline:none;border-color:rgba(99,102,241,.65);box-shadow:0 0 0 3px rgba(99,102,241,.14);}
+    .btn{padding:10px 14px;border-radius:10px;font-weight:800;cursor:pointer;transition:transform .18s,filter .18s;border:none;}
+    .btn:hover{transform:translateY(-1px);filter:brightness(1.08);}
+    .btn-indigo{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#ede9fe;box-shadow:0 8px 20px rgba(99,102,241,.28);border:1px solid rgba(167,139,250,.3);}
+    .btn-violet{background:linear-gradient(135deg,#7c3aed,#a21caf);color:#fdf4ff;box-shadow:0 8px 20px rgba(139,92,246,.28);border:1px solid rgba(192,132,252,.3);}
+    .btn-ghost{border:1px solid var(--line)!important;background:rgba(14,12,40,.72);color:#c7d2fe;}
+    .prog-track{background:rgba(99,102,241,.12);border-radius:999px;height:7px;overflow:hidden;}
+    .prog-fill{height:100%;border-radius:999px;transition:width .8s cubic-bezier(.4,0,.2,1);}
+    .divider{border:none;border-top:1px solid var(--line);margin:40px 0;}
+    .section-badge{display:inline-flex;align-items:center;gap:8px;padding:6px 16px;border-radius:999px;font-size:13px;font-weight:700;margin-bottom:20px;}
+    .hidden{display:none!important;}
+  </style>
+</head>
+<body>
+<div class="max-w-[92rem] mx-auto px-6 py-8">
+
+  <!-- ── Header ── -->
+  <div class="flex items-center justify-between gap-4 mb-8 flex-wrap">
+    <div>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full pill text-xs mb-3">
+        <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse"></span>在线推理 · 两阶段模型
+      </div>
+      <h1 class="text-3xl font-black tracking-tight">模型3：碳感知工作负载调度推荐</h1>
+      <p class="text-sm mt-2" style="color:var(--muted)">LSTM 预测未来24h碳强度时序 → RF 综合任务属性给出最优调度与迁移建议</p>
+    </div>
+    <div class="flex gap-3">
+      <button onclick="loadMeta()" class="btn btn-ghost text-sm">刷新状态</button>
+      <a href="/admin" class="btn btn-indigo text-sm">返回后台</a>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       SECTION 1 · LSTM 碳强度预测
+  ══════════════════════════════════════════════════════ -->
+  <div class="section-badge" style="background:rgba(6,182,212,.12);border:1px solid rgba(6,182,212,.3);color:#a5f3fc;">
+    <span>①</span> LSTM 碳强度时序预测
+  </div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 mb-2">
+    <!-- LSTM 输入 -->
+    <div class="xl:col-span-3">
+      <div class="glass rounded-2xl p-5 sticky top-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-bold">预测参数</h2>
+          <span id="lstm-status" class="tag b text-xs">加载中</span>
+        </div>
+        <div class="space-y-4">
+          <div>
+            <label class="label">目标区域</label>
+            <select id="lstm-region"></select>
+          </div>
+          <div>
+            <label class="label">输入窗口（最近 N 小时历史）</label>
+            <select id="lstm-hours">
+              <option value="24" selected>24 小时</option>
+              <option value="48">48 小时</option>
+              <option value="72">72 小时</option>
+              <option value="96">96 小时</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mt-5">
+          <button onclick="submitLstm()" id="lstm-btn" class="btn btn-indigo col-span-1">开始预测</button>
+          <button onclick="fillLstmDefault()" class="btn btn-ghost">示例</button>
+        </div>
+        <p id="lstm-msg" class="text-xs mt-3" style="color:var(--muted)"></p>
+      </div>
+    </div>
+
+    <!-- LSTM 结果 -->
+    <div class="xl:col-span-9 space-y-5">
+
+      <!-- 占位 -->
+      <div id="lstm-placeholder" class="glass rounded-2xl p-10 flex flex-col items-center justify-center text-center" style="min-height:260px">
+        <div class="text-4xl mb-3">📡</div>
+        <p class="font-bold mb-1">等待预测</p>
+        <p class="text-sm opacity-40">选择区域后点击「开始预测」，LSTM 将输出未来24小时碳强度曲线</p>
+      </div>
+
+      <!-- KPI + 图表 -->
+      <div id="lstm-result" class="hidden space-y-5">
+        <!-- KPI 卡片 -->
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-4" id="lstm-kpi"></div>
+
+        <!-- 折线图 -->
+        <div class="glass rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold">碳强度：历史窗口 vs 未来24h预测</h3>
+            <span id="lstm-region-badge" class="tag c text-xs"></span>
+          </div>
+          <div id="lstm-chart" style="height:300px"></div>
+        </div>
+
+        <!-- 最优执行窗口 -->
+        <div id="lstm-best-window" class="glass rounded-2xl p-5">
+          <h3 class="font-bold mb-3">🕐 推荐低碳执行窗口</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="lstm-window-cards"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- ══════════════════════════════════════════════════════
+       SECTION 2 · 最终调度推荐（RF + LSTM 增强）
+  ══════════════════════════════════════════════════════ -->
+  <div class="section-badge" style="background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.3);color:#ddd6fe;">
+    <span>②</span> 最终调度推荐（RF + LSTM 增强）
+  </div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+    <!-- RF 输入 -->
+    <div class="xl:col-span-3">
+      <div class="glass rounded-2xl p-5 sticky top-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-bold">任务参数</h2>
+          <span id="rf-status" class="tag b text-xs">就绪</span>
+        </div>
+
+        <p class="text-xs font-bold uppercase tracking-wider opacity-40 mb-3">任务属性</p>
+        <div class="space-y-3">
+          <div><label class="label">任务类型</label>
+            <select id="rf-task-type">
+              <option value="compute">计算型 compute</option>
+              <option value="gpu">GPU 型</option>
+              <option value="io">IO 型</option>
+              <option value="network">网络型</option>
+            </select>
+          </div>
+          <div><label class="label">任务优先级</label>
+            <select id="rf-priority">
+              <option value="low">低</option>
+              <option value="medium" selected>中</option>
+              <option value="high">高</option>
+            </select>
+          </div>
+          <div><label class="label">CPU 使用率 (%)</label><input id="rf-cpu" type="number" step="0.1" min="0" max="100" placeholder="0–100"></div>
+          <div><label class="label">内存使用率 (%)</label><input id="rf-mem" type="number" step="0.1" min="0" max="100" placeholder="0–100"></div>
+          <div><label class="label">预计时长（分钟）</label><input id="rf-dur" type="number" step="1" min="1" placeholder="分钟"></div>
+          <div><label class="label">截止余量（小时）</label><input id="rf-ddl" type="number" step="0.5" min="0" placeholder="小时"></div>
+          <div><label class="label">可延迟执行</label>
+            <select id="rf-defer"><option value="1">是</option><option value="0">否</option></select>
+          </div>
+        </div>
+
+        <p class="text-xs font-bold uppercase tracking-wider opacity-40 mb-3 mt-4">当前环境</p>
+        <div class="space-y-3">
+          <div><label class="label">当前区域</label><select id="rf-region"></select></div>
+          <div><label class="label">执行小时（0–23）</label><input id="rf-hour" type="number" step="1" min="0" max="23" placeholder="0–23"></div>
+          <div><label class="label">碳强度（gCO₂/kWh）</label><input id="rf-carbon" type="number" step="1" min="0" placeholder="例：400"></div>
+          <div><label class="label">电价（USD/kWh）</label><input id="rf-price" type="number" step="0.001" min="0" placeholder="例：0.08"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 mt-5">
+          <button onclick="submitRf()" id="rf-btn" class="btn btn-violet col-span-1">综合推荐</button>
+          <button onclick="fillRfDefault()" class="btn btn-ghost">示例</button>
+        </div>
+        <p id="rf-msg" class="text-xs mt-3" style="color:var(--muted)"></p>
+      </div>
+    </div>
+
+    <!-- RF 结果 -->
+    <div class="xl:col-span-9 space-y-5">
+
+      <!-- 占位 -->
+      <div id="rf-placeholder" class="glass rounded-2xl p-10 flex flex-col items-center justify-center text-center" style="min-height:280px">
+        <div class="text-4xl mb-3">🛰️</div>
+        <p class="font-bold mb-1">等待输入</p>
+        <p class="text-sm opacity-40">填写左侧任务参数后点击「综合推荐」，RF 模型将结合 LSTM 预测给出最优调度方案</p>
+      </div>
+
+      <div id="rf-result" class="hidden space-y-5">
+
+        <!-- KPI 4卡 -->
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-4" id="rf-kpi"></div>
+
+        <!-- 主结果卡 -->
+        <div class="glass rounded-2xl p-6">
+          <div class="flex items-start justify-between gap-4 mb-5 flex-wrap">
+            <div class="flex items-center gap-3">
+              <span id="rf-icon" class="text-3xl"></span>
+              <div>
+                <h2 class="text-xl font-black" id="rf-title"></h2>
+                <p class="text-sm opacity-50" id="rf-subtitle"></p>
+              </div>
+            </div>
+            <span id="rf-badge" class="tag text-sm"></span>
+          </div>
+
+          <!-- 最优概率进度条 -->
+          <div class="mb-5">
+            <div class="flex justify-between text-xs mb-2">
+              <span style="color:var(--muted)">调度最优概率</span>
+              <span id="rf-prob-label" class="font-bold"></span>
+            </div>
+            <div class="prog-track"><div id="rf-prob-bar" class="prog-fill" style="width:0%"></div></div>
+          </div>
+
+          <!-- 区域对比 -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+            <div class="rounded-xl p-4" style="background:rgba(99,102,241,.08);border:1px solid var(--line)">
+              <p class="text-xs opacity-40 mb-1">当前区域</p>
+              <p class="font-bold" id="rf-cur-region"></p>
+            </div>
+            <div class="rounded-xl p-4" style="background:rgba(139,92,246,.12);border:1px solid rgba(139,92,246,.3)">
+              <p class="text-xs opacity-40 mb-1">推荐迁移区域</p>
+              <p class="font-bold text-violet-300" id="rf-rec-region"></p>
+            </div>
+          </div>
+
+          <!-- 节省量 + 建议文字 -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="rounded-xl p-4" style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2)">
+              <p class="text-xs opacity-40 mb-1">预计节省碳排放</p>
+              <p class="text-2xl font-black text-emerald-400" id="rf-saving"></p>
+            </div>
+            <div class="rounded-xl p-4" style="background:rgba(99,102,241,.06);border:1px solid var(--line)">
+              <p class="text-xs font-bold uppercase opacity-40 mb-2">调度建议</p>
+              <p class="text-sm leading-6" id="rf-advice" style="color:var(--text)"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- LSTM 增强：推荐区域预测曲线（若有） -->
+        <div id="rf-lstm-block" class="hidden glass rounded-2xl p-5">
+          <div class="flex items-center gap-2 mb-3">
+            <span class="tag c text-xs">LSTM 增强</span>
+            <h3 class="font-bold" id="rf-lstm-title"></h3>
+          </div>
+          <div id="rf-lstm-chart" style="height:220px"></div>
+          <div class="grid grid-cols-3 gap-3 mt-4" id="rf-lstm-stats"></div>
+        </div>
+
+        <!-- 推理上下文 -->
+        <div class="glass rounded-2xl p-5">
+          <h3 class="font-bold mb-3">📋 本次推理上下文</h3>
+          <div class="grid grid-cols-2 md:grid-cols-5 gap-3" id="rf-context"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- 模型指标 -->
+  <div class="glass rounded-2xl p-5 mt-8">
+    <details>
+      <summary class="font-bold cursor-pointer select-none text-sm">📊 模型性能指标（点击展开）</summary>
+      <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3 mt-4" id="metrics-grid"></div>
+    </details>
+  </div>
+
+</div><!-- end container -->
+
+<script>
+axios.defaults.baseURL = '';
+let _lstmChart = null, _rfLstmChart = null;
+
+const REGION_LABELS = {
+  'us-central1':'美国中部','us-east1':'美国东部','europe-west1':'欧洲西部',
+  'europe-north1':'欧洲北部','asia-east1':'亚太东部','asia-northeast1':'亚太东北',
+  'asia-south1':'亚太南部','me-central1':'中东中部','australia-southeast1':'澳洲东南',
+  'southamerica-east1':'南美东部',
+};
+function tR(k){ return (REGION_LABELS[k]||k) + ' (' + k + ')'; }
+function tRs(k){ return REGION_LABELS[k]||k; }
+
+// ── 初始化 ──────────────────────────────────────────────────────────────
+async function loadMeta(){
+  try{
+    const [ov, df, dlf] = await Promise.all([
+      axios.get('/api/model3/overview'),
+      axios.get('/api/model3/default-form'),
+      axios.get('/api/model3/default-lstm-form'),
+    ]);
+    const regions = ov.data.regions || [];
+
+    // 填充区域下拉
+    ['lstm-region','rf-region'].forEach(id=>{
+      const el = document.getElementById(id);
+      el.innerHTML = regions.map(r=>`<option value="${r}">${tR(r)}</option>`).join('');
+    });
+
+    document.getElementById('lstm-status').textContent = 'LSTM 就绪';
+    document.getElementById('lstm-status').className   = 'tag g text-xs';
+    document.getElementById('rf-status').textContent   = 'RF 就绪';
+    document.getElementById('rf-status').className     = 'tag g text-xs';
+
+    fillRfFormData(df.data);
+    fillLstmFormData(dlf.data);
+    renderMetrics(ov.data.metrics||{});
+  }catch(e){
+    ['lstm-status','rf-status'].forEach(id=>{
+      document.getElementById(id).textContent = '加载失败';
+      document.getElementById(id).className   = 'tag r text-xs';
+    });
+    console.error(e);
+  }
+}
+
+function fillLstmFormData(d){
+  if(d.region) document.getElementById('lstm-region').value = d.region;
+}
+function fillLstmDefault(){ axios.get('/api/model3/default-lstm-form').then(r=>fillLstmFormData(r.data)).catch(()=>{}); }
+
+function fillRfFormData(d){
+  const s=(id,v)=>{ const e=document.getElementById(id); if(e&&v!==undefined) e.value=v; };
+  s('rf-task-type', d.task_type); s('rf-priority', d.task_priority);
+  s('rf-region', d.region);       s('rf-hour', d.hour_of_day);
+  s('rf-cpu', d.cpu_usage);       s('rf-mem', d.memory_usage);
+  s('rf-dur', d.duration_min);    s('rf-ddl', d.deadline_hours);
+  s('rf-defer', d.can_defer);     s('rf-carbon', d.current_carbon_g_kwh);
+  s('rf-price', d.current_price_usd_kwh);
+}
+function fillRfDefault(){ axios.get('/api/model3/default-form').then(r=>fillRfFormData(r.data)).catch(()=>{}); }
+
+// ── LSTM 预测 ────────────────────────────────────────────────────────────
+async function submitLstm(){
+  const btn = document.getElementById('lstm-btn');
+  const msg = document.getElementById('lstm-msg');
+  btn.disabled = true; btn.textContent = '预测中…'; msg.textContent = '';
+  const payload = {
+    region:    document.getElementById('lstm-region').value,
+    hours_ago: parseInt(document.getElementById('lstm-hours').value)||24,
+  };
+  try{
+    const res = await axios.post('/api/model3/lstm-predict', payload);
+    renderLstmResult(res.data);
+    msg.textContent = '✓ 预测完成';
+  }catch(e){
+    msg.textContent = '预测失败：' + (e.response?.data?.detail || e.message);
+    msg.style.color = '#fca5a5';
+  }finally{
+    btn.disabled = false; btn.textContent = '开始预测';
+  }
+}
+
+function renderLstmResult(d){
+  document.getElementById('lstm-placeholder').classList.add('hidden');
+  document.getElementById('lstm-result').classList.remove('hidden');
+
+  document.getElementById('lstm-region-badge').textContent = tRs(d.region);
+
+  // KPI
+  const kpis=[
+    {label:'当前碳强度', value:`${d.current_carbon} gCO₂/kWh`, color:'#a5f3fc'},
+    {label:'预测最低值', value:`${d.min_forecast} gCO₂/kWh`,  color:'#6ee7b7'},
+    {label:'预测最高值', value:`${d.max_forecast} gCO₂/kWh`,  color:'#fca5a5'},
+    {label:'预测均值',   value:`${d.avg_forecast} gCO₂/kWh`,  color:'#c7d2fe'},
+  ];
+  document.getElementById('lstm-kpi').innerHTML = kpis.map(k=>`
+    <div class="glass rounded-xl p-4">
+      <p class="text-xs opacity-40 mb-1">${k.label}</p>
+      <p class="text-base font-black" style="color:${k.color}">${k.value}</p>
+    </div>`).join('');
+
+  // 图表
+  if(_lstmChart){ _lstmChart.dispose(); }
+  _lstmChart = echarts.init(document.getElementById('lstm-chart'));
+  const histLen = d.history_hours.length;
+  const allHours = [...d.history_hours, ...d.future_hours];
+  const histVals = d.history_vals.map((v,i)=>({value:v, itemStyle:{color:'#6366f1'}}));
+  const futVals  = d.future_vals.map((v,i)=>({value:v, itemStyle:{color:'#a78bfa'}}));
+  _lstmChart.setOption({
+    backgroundColor:'transparent',
+    tooltip:{trigger:'axis', backgroundColor:'rgba(8,8,28,.95)', borderColor:'#4f46e5',
+      textStyle:{color:'#e0e7ff',fontSize:11},
+      formatter:p=>`${p[0].name}<br/>${p.map(s=>`${s.marker}${s.seriesName}: <b>${s.value} gCO₂/kWh</b>`).join('<br/>')}`,
+    },
+    legend:{data:['历史实测','LSTM预测'],textStyle:{color:'#a5b4fc',fontSize:11},top:0},
+    grid:{left:55,right:20,top:30,bottom:50},
+    xAxis:{type:'category',data:allHours,axisLabel:{color:'#6366f1',fontSize:10,rotate:30},
+      axisLine:{lineStyle:{color:'#312e81'}},splitLine:{show:false}},
+    yAxis:{type:'value',name:'gCO₂/kWh',nameTextStyle:{color:'#a5b4fc',fontSize:10},
+      axisLabel:{color:'#a5b4fc',fontSize:10},
+      splitLine:{lineStyle:{color:'rgba(99,102,241,.15)',type:'dashed'}}},
+    series:[
+      {name:'历史实测',type:'line',data:histVals,smooth:true,
+       lineStyle:{color:'#6366f1',width:2},areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:'rgba(99,102,241,.3)'},{offset:1,color:'rgba(99,102,241,.02)'}]}},
+       showSymbol:false},
+      {name:'LSTM预测',type:'line',data:[...new Array(histLen).fill(null),...futVals],smooth:true,
+       lineStyle:{color:'#a78bfa',width:2.5,type:'dashed'},
+       areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[{offset:0,color:'rgba(167,139,250,.25)'},{offset:1,color:'rgba(167,139,250,.02)'}]}},
+       showSymbol:false},
+      // 标记最优窗口
+      {name:'最优窗口',type:'line',data:[],markArea:{
+        itemStyle:{color:'rgba(16,185,129,.1)',borderColor:'rgba(16,185,129,.4)',borderWidth:1},
+        data:[[{name:'最优窗口',xAxis:d.future_hours[d.best_window.start_hour_offset-1]},
+               {xAxis:d.future_hours[Math.min(d.best_window.end_hour_offset,23)]}]]
+      }},
+    ],
+  });
+
+  // 最优窗口卡片
+  const bw = d.best_window;
+  const saving_pct = d.current_carbon > 0 ? ((d.current_carbon - bw.avg_carbon)/d.current_carbon*100).toFixed(1) : 0;
+  document.getElementById('lstm-window-cards').innerHTML = `
+    <div class="rounded-xl p-4" style="background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25)">
+      <p class="text-xs opacity-50 mb-1">推荐执行窗口</p>
+      <p class="text-xl font-black text-emerald-400">${bw.label}</p>
+      <p class="text-xs opacity-40 mt-1">从现在起 ${bw.start_hour_offset}–${bw.end_hour_offset} 小时后</p>
+    </div>
+    <div class="rounded-xl p-4" style="background:rgba(6,182,212,.08);border:1px solid rgba(6,182,212,.2)">
+      <p class="text-xs opacity-50 mb-1">窗口均值碳强度</p>
+      <p class="text-xl font-black text-cyan-300">${bw.avg_carbon} <span class="text-sm font-normal">gCO₂/kWh</span></p>
+    </div>
+    <div class="rounded-xl p-4" style="background:rgba(139,92,246,.1);border:1px solid rgba(139,92,246,.25)">
+      <p class="text-xs opacity-50 mb-1">相比当前可减少</p>
+      <p class="text-xl font-black text-violet-300">${saving_pct}%</p>
+      <p class="text-xs opacity-40 mt-1">碳强度降低</p>
+    </div>`;
+}
+
+// ── RF 综合推荐 ──────────────────────────────────────────────────────────
+async function submitRf(){
+  const btn = document.getElementById('rf-btn');
+  const msg = document.getElementById('rf-msg');
+  btn.disabled = true; btn.textContent = '推理中…'; msg.textContent = '';
+  const payload = {
+    task_type:             document.getElementById('rf-task-type').value,
+    task_priority:         document.getElementById('rf-priority').value,
+    region:                document.getElementById('rf-region').value,
+    hour_of_day:           parseInt(document.getElementById('rf-hour').value)||0,
+    cpu_usage:             parseFloat(document.getElementById('rf-cpu').value)||0,
+    memory_usage:          parseFloat(document.getElementById('rf-mem').value)||0,
+    duration_min:          parseFloat(document.getElementById('rf-dur').value)||1,
+    deadline_hours:        parseFloat(document.getElementById('rf-ddl').value)||1,
+    can_defer:             parseInt(document.getElementById('rf-defer').value),
+    current_carbon_g_kwh:  parseFloat(document.getElementById('rf-carbon').value)||0,
+    current_price_usd_kwh: parseFloat(document.getElementById('rf-price').value)||0,
+  };
+  try{
+    const res = await axios.post('/api/model3/recommend', payload);
+    renderRfResult(res.data, payload);
+    msg.textContent = '✓ 推荐完成';
+  }catch(e){
+    msg.textContent = '推荐失败：' + (e.response?.data?.detail || e.message);
+    msg.style.color = '#fca5a5';
+  }finally{
+    btn.disabled = false; btn.textContent = '综合推荐';
+  }
+}
+
+function renderRfResult(data, payload){
+  document.getElementById('rf-placeholder').classList.add('hidden');
+  document.getElementById('rf-result').classList.remove('hidden');
+
+  const isOpt = data.is_optimal === 1;
+  const prob  = data.optimal_prob;
+  const rec   = data.recommended_region;
+  const cur   = payload.region;
+  const sav   = data.potential_saving_kg;
+
+  // KPI
+  document.getElementById('rf-kpi').innerHTML = [
+    {label:'调度最优性', value: isOpt?'✅ 最优':'⚠️ 可优化', sub:`置信 ${(prob*100).toFixed(0)}%`, color: isOpt?'#6ee7b7':'#fcd34d'},
+    {label:'推荐区域',   value: tRs(rec),                    sub: rec,                              color:'#ddd6fe'},
+    {label:'预计节省',   value: sav>0?`${sav.toFixed(4)} kg`:'—', sub:'碳排减少量',                color:'#6ee7b7'},
+    {label:'当前碳强度', value:`${payload.current_carbon_g_kwh}`,  sub:'gCO₂/kWh',                 color: payload.current_carbon_g_kwh>500?'#fca5a5':'#a5f3fc'},
+  ].map(k=>`
+    <div class="glass rounded-xl p-4">
+      <p class="text-xs opacity-40 mb-1">${k.label}</p>
+      <p class="text-base font-black leading-tight" style="color:${k.color}">${k.value}</p>
+      <p class="text-xs opacity-30 mt-1">${k.sub}</p>
+    </div>`).join('');
+
+  // 主卡
+  document.getElementById('rf-icon').textContent    = isOpt ? '✅' : '🔄';
+  document.getElementById('rf-title').textContent   = isOpt ? '当前调度方案已最优' : '发现更优调度方案';
+  document.getElementById('rf-subtitle').textContent= `RF模型判断 · 最优概率 ${(prob*100).toFixed(1)}%`;
+  document.getElementById('rf-badge').textContent   = isOpt ? 'OPTIMAL' : 'IMPROVABLE';
+  document.getElementById('rf-badge').className     = `tag ${isOpt?'g':'o'} text-sm`;
+  document.getElementById('rf-prob-label').textContent = `${(prob*100).toFixed(1)}%`;
+  const bar = document.getElementById('rf-prob-bar');
+  bar.style.width = `${(prob*100).toFixed(1)}%`;
+  bar.style.background = prob>=0.7 ? 'linear-gradient(90deg,#10b981,#059669)'
+    : prob>=0.4 ? 'linear-gradient(90deg,#f59e0b,#d97706)' : 'linear-gradient(90deg,#ef4444,#dc2626)';
+
+  document.getElementById('rf-cur-region').textContent = tR(cur);
+  document.getElementById('rf-rec-region').textContent = tR(rec);
+  document.getElementById('rf-saving').textContent     = sav>0 ? `${sav.toFixed(4)} kg CO₂` : '当前区域已最优';
+  document.getElementById('rf-advice').textContent     = data.advice || '—';
+
+  // LSTM 增强预测曲线
+  const lf = data.lstm_forecast;
+  const lstmBlock = document.getElementById('rf-lstm-block');
+  if(lf && lf.future_vals && lf.future_vals.length){
+    lstmBlock.classList.remove('hidden');
+    document.getElementById('rf-lstm-title').textContent =
+      `${tRs(lf.region)} 未来24h碳强度预测（LSTM）`;
+    if(_rfLstmChart){ _rfLstmChart.dispose(); }
+    _rfLstmChart = echarts.init(document.getElementById('rf-lstm-chart'));
+    _rfLstmChart.setOption({
+      backgroundColor:'transparent',
+      tooltip:{trigger:'axis',backgroundColor:'rgba(8,8,28,.92)',borderColor:'#7c3aed',
+        textStyle:{color:'#e0e7ff',fontSize:11},
+        formatter:p=>`${p[0].name}<br/><b>${p[0].value} gCO₂/kWh</b>`},
+      grid:{left:50,right:15,top:15,bottom:45},
+      xAxis:{type:'category',data:lf.future_hours,axisLabel:{color:'#a5b4fc',fontSize:10,rotate:30},
+        axisLine:{lineStyle:{color:'#4c1d95'}},splitLine:{show:false}},
+      yAxis:{type:'value',axisLabel:{color:'#a5b4fc',fontSize:10},
+        splitLine:{lineStyle:{color:'rgba(139,92,246,.15)',type:'dashed'}}},
+      series:[{
+        type:'line',data:lf.future_vals,smooth:true,
+        lineStyle:{color:'#a78bfa',width:2.5},
+        areaStyle:{color:{type:'linear',x:0,y:0,x2:0,y2:1,
+          colorStops:[{offset:0,color:'rgba(167,139,250,.3)'},{offset:1,color:'rgba(167,139,250,.02)'}]}},
+        showSymbol:false,
+        markArea:{itemStyle:{color:'rgba(16,185,129,.1)',borderColor:'rgba(16,185,129,.4)',borderWidth:1},
+          data:[[{xAxis:lf.future_hours[lf.best_window.start_hour_offset-1]},
+                 {xAxis:lf.future_hours[Math.min(lf.best_window.end_hour_offset,23)]}]]},
+      }],
+    });
+    const bw = lf.best_window;
+    document.getElementById('rf-lstm-stats').innerHTML = `
+      <div class="rounded-xl p-3" style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2)">
+        <p class="text-xs opacity-40 mb-1">推荐低碳窗口</p>
+        <p class="font-bold text-emerald-400 text-sm">${bw.label}</p>
+      </div>
+      <div class="rounded-xl p-3" style="background:rgba(6,182,212,.06);border:1px solid rgba(6,182,212,.18)">
+        <p class="text-xs opacity-40 mb-1">窗口均值碳强度</p>
+        <p class="font-bold text-cyan-300 text-sm">${bw.avg_carbon} gCO₂/kWh</p>
+      </div>
+      <div class="rounded-xl p-3" style="background:rgba(139,92,246,.08);border:1px solid rgba(139,92,246,.2)">
+        <p class="text-xs opacity-40 mb-1">LSTM预测范围</p>
+        <p class="font-bold text-violet-300 text-sm">${Math.min(...lf.future_vals).toFixed(0)} – ${Math.max(...lf.future_vals).toFixed(0)} gCO₂/kWh</p>
+      </div>`;
+  } else {
+    lstmBlock.classList.add('hidden');
+  }
+
+  // 上下文
+  document.getElementById('rf-context').innerHTML = [
+    ['任务类型',   payload.task_type],
+    ['优先级',     payload.task_priority],
+    ['CPU',        `${payload.cpu_usage}%`],
+    ['内存',       `${payload.memory_usage}%`],
+    ['时长',       `${payload.duration_min} min`],
+    ['截止余量',   `${payload.deadline_hours} h`],
+    ['可延迟',     payload.can_defer?'是':'否'],
+    ['执行小时',   `${payload.hour_of_day}:00`],
+    ['电价',       `$${payload.current_price_usd_kwh}`],
+    ['碳强度',     `${payload.current_carbon_g_kwh} g`],
+  ].map(([k,v])=>`
+    <div class="rounded-xl p-3" style="background:rgba(99,102,241,.05);border:1px solid var(--line)">
+      <p class="text-xs opacity-30 mb-1">${k}</p>
+      <p class="text-sm font-bold">${v}</p>
+    </div>`).join('');
+}
+
+// ── 模型指标 ─────────────────────────────────────────────────────────────
+function renderMetrics(m){
+  const labels={
+    acc_optimal:'最优调度准确率', cv_optimal:'最优调度 CV',
+    acc_rec_region:'区域推荐准确率', cv_rec_region:'区域推荐 CV',
+    r2_saving:'节省量 R²', mae_saving:'节省量 MAE (kg)',
+    lstm_mae_g_kwh:'LSTM MAE (gCO₂/kWh)', lstm_best_val_loss:'LSTM 最优验证损失',
+  };
+  const g = document.getElementById('metrics-grid');
+  if(!Object.keys(m).length){ g.innerHTML='<p class="text-xs opacity-30 col-span-8">暂无指标</p>'; return; }
+  g.innerHTML = Object.entries(m).map(([k,v])=>`
+    <div class="rounded-xl p-3" style="background:rgba(99,102,241,.05);border:1px solid var(--line)">
+      <p class="text-xs opacity-30 mb-1">${labels[k]||k}</p>
+      <p class="text-sm font-bold text-indigo-300">${typeof v==='number'?v.toFixed(4):v}</p>
+    </div>`).join('');
+}
+
+loadMeta();
+</script>
+</body>
+</html>
